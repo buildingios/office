@@ -1,0 +1,5 @@
+# живые данные офиса
+events.jsonl
+raw_events.jsonl
+__pycache__/
+.DS_Store
