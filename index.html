@@ -25,6 +25,23 @@ h1 { font-size:22px; margin:0; } h2 { font-size:16px; margin:0 0 10px; }
 .tag b { display:block; }
 .tag.idle-tag { background:#fffdf8bd; color:#5d6b75; font-weight:600; }
 .tag[hidden] { display:none; }
+#banner { position:absolute; top:14px; left:50%; transform:translateX(-50%); background:#9c2f1c; color:#fffdf8;
+  padding:8px 18px; border-radius:12px; font-weight:600; z-index:6; box-shadow:0 6px 18px #23303a45; }
+#banner[hidden] { display:none; }
+#hintwait { position:absolute; left:12px; bottom:12px; background:#e8b04b; color:#23303a; padding:6px 12px;
+  border-radius:10px; font-size:13px; font-weight:600; z-index:5; }
+#hintwait[hidden] { display:none; }
+#lite { position:absolute; left:12px; top:12px; background:#23303aa8; color:#fffdf8; border-radius:8px;
+  padding:4px 10px; font-size:12px; text-decoration:none; z-index:5; }
+#assign { position:fixed; inset:0; background:#23303a66; display:flex; align-items:center; justify-content:center; z-index:10; }
+#assign[hidden] { display:none; }
+#assign .card { background:#fffdf8; border-radius:14px; padding:20px; width:min(420px, 92vw); box-shadow:0 12px 40px #23303a55; }
+#assign h3 { margin:0 0 12px; }
+#assign input { width:100%; box-sizing:border-box; padding:9px 12px; border:1px solid #c9b998; border-radius:10px; margin-bottom:10px; font:inherit; }
+#assign .row { display:flex; gap:10px; justify-content:flex-end; margin-top:4px; }
+#assign button { padding:9px 16px; border-radius:10px; border:0; font:inherit; font-weight:600; cursor:pointer; }
+#assignGo { background:#7a4b8c; color:#fffdf8; }
+#assignCancel { background:#d5d9d0; color:#23303a; }
 .panels { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:16px; margin-top:16px; }
 section { background:var(--paper); border:1px solid var(--line); border-radius:14px; padding:16px; min-width:0; }
 section ul { list-style:none; margin:0; padding:0; }
@@ -42,7 +59,20 @@ time { color:var(--soft); font-variant-numeric:tabular-nums; white-space:nowrap;
 <body>
 <main>
   <header><h1>Офис sales-rep-app</h1><span id="summary" role="status">Открываем офис…</span><span id="notice" role="alert"></span></header>
-  <div id="scene"><div id="hint">Тяните мышью — поворот, колесо — ближе</div></div>
+  <div id="scene">
+    <a id="lite" href="/lite">📱 lite</a>
+    <div id="banner" hidden></div>
+    <div id="hintwait" hidden></div>
+    <div id="hint">Тяните мышью — поворот, колесо — ближе</div>
+  </div>
+  <div id="assign" hidden>
+    <div class="card">
+      <h3>Дать задание — <span id="assignWho"></span></h3>
+      <input id="assignIssue" inputmode="numeric" placeholder="Номер задачи, например 48">
+      <input id="assignText" placeholder="Что сделать (коротко)">
+      <div class="row"><button id="assignCancel">Отмена</button><button id="assignGo">Дать задание</button></div>
+    </div>
+  </div>
   <div class="panels">
     <section><h2>Доска</h2><div class="boardcols" id="board"></div></section>
     <section><h2>Кто чем занят</h2><ul id="people"></ul></section>
@@ -204,18 +234,34 @@ function makeDesk(x, z) {
   box(2.5, 0.14, 1.2, 0xf4efe3, x, 0.68, z);
   box(0.12, 0.6, 0.1, 0xd9cfb8, x - 1.05, 0.34, z); box(0.12, 0.6, 0.1, 0xd9cfb8, x + 1.05, 0.34, z);
   box(1.05, 0.62, 0.07, 0x4b5963, x, 1.05, z - 0.35);
-  const glow = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 0.5), new THREE.MeshBasicMaterial({ color:0xffdf8a }));
-  glow.position.set(x, 1.05, z - 0.30); glow.visible = false; scene.add(glow);
+  const c = document.createElement('canvas'); c.width = 256; c.height = 128;
+  const g = c.getContext('2d');
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 0.5), new THREE.MeshBasicMaterial({ map:tex }));
+  screen.position.set(x, 1.05, z - 0.30); screen.visible = false; scene.add(screen);
   cyl(0.36, 0.4, 0.5, 0xd8cfba, x, 0.25, z + 0.95);
-  return { seat:[x, z + 0.95], glow };
+  return { seat:[x, z + 0.95], screen, ctx:g, tex };
+}
+function paintScreen(ctx, tex, lines) {
+  ctx.fillStyle = '#1d2730'; ctx.fillRect(0, 0, 256, 128);
+  ctx.font = '13px Menlo, monospace'; ctx.textBaseline = 'top';
+  const rows = lines.slice(-4);
+  rows.forEach((line, i) => { ctx.fillStyle = '#9fc7a8'; ctx.fillText(cut(line, 32), 8, 10 + i * 28); });
+  ctx.fillStyle = (Date.now() / 500 | 0) % 2 ? '#ffe08a' : '#1d2730';
+  ctx.fillText('▌', 8, 10 + rows.length * 28);
+  tex.needsUpdate = true;
 }
 for (const role in DESKS) DESKS[role] = DESKS[role].map(([x, z]) => makeDesk(x, z));
 
 // кабинет менеджера
 box(2.3, 0.14, 1.1, 0xf4efe3, -8.6, 0.68, -6.6);
 box(1.0, 0.6, 0.07, 0x4b5963, -8.6, 1.04, -6.95);
-const mglow = new THREE.Mesh(new THREE.PlaneGeometry(0.88, 0.48), new THREE.MeshBasicMaterial({ color:0xffdf8a }));
-mglow.position.set(-8.6, 1.04, -6.9); mglow.visible = false; scene.add(mglow);
+const mscreenCtx = document.createElement('canvas');
+mscreenCtx.width = 256; mscreenCtx.height = 128;
+const mctx = mscreenCtx.getContext('2d');
+const mtex = new THREE.CanvasTexture(mscreenCtx); mtex.colorSpace = THREE.SRGBColorSpace;
+const mscreen = new THREE.Mesh(new THREE.PlaneGeometry(0.88, 0.48), new THREE.MeshBasicMaterial({ map:mtex }));
+mscreen.position.set(-8.6, 1.04, -6.9); mscreen.visible = false; scene.add(mscreen);
 cyl(0.36, 0.4, 0.5, 0xd8cfba, -8.6, 0.25, -5.6);
 const MANAGER_SEAT = [-8.6, -5.6];
 
@@ -369,6 +415,29 @@ function drawBoardTexture(items) {
   boardTexture.needsUpdate = true;
 }
 
+// PR-доска на западной стене: открытые pull request'ы репозитория
+const prCanvas = document.createElement('canvas'); prCanvas.width = 780; prCanvas.height = 290;
+const prTexture = new THREE.CanvasTexture(prCanvas); prTexture.colorSpace = THREE.SRGBColorSpace;
+const prMesh = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 1.9), new THREE.MeshBasicMaterial({ map:prTexture }));
+prMesh.position.set(-12.16, 1.55, -2.2); prMesh.rotation.y = Math.PI / 2; scene.add(prMesh);
+function drawPrTexture(prs) {
+  const g = prCanvas.getContext('2d');
+  g.fillStyle = '#f6f1e4'; g.fillRect(0, 0, 780, 290);
+  g.strokeStyle = '#c9b998'; g.lineWidth = 12; g.strokeRect(6, 6, 768, 278);
+  g.fillStyle = '#5d6b75'; g.font = '600 34px -apple-system, sans-serif';
+  g.fillText(`Pull Requests · ${prs.items.length}`, 30, 52);
+  g.font = '500 28px -apple-system, sans-serif';
+  prs.items.slice(0, 5).forEach((r, n) => {
+    const y = 96 + n * 42;
+    g.fillStyle = '#bfdcf2'; g.beginPath(); g.roundRect(30, y - 26, 64, 34, 8); g.fill();
+    g.fillStyle = '#23303a'; g.fillText(`#${r.number}`, 40, y);
+    g.fillText(cut(r.title, 36), 118, y);
+    g.fillStyle = '#5d6b75'; g.fillText('@' + r.author, 620, y);
+  });
+  if (!prs.items.length) { g.fillStyle = '#5d6b75'; g.font = '500 28px sans-serif'; g.fillText(prs.error || 'Открытых PR нет', 30, 110); }
+  prTexture.needsUpdate = true;
+}
+
 // ---------- люди ----------
 const HAIR = ['#3b2a20', '#8a5a2b', '#1f2328', '#a8442a', '#5b4636', '#2d2b45', '#6b6b6b'];
 const SKIN = ['#f0c8a4', '#c98f65', '#e6b48c', '#8d5a3b', '#f3d3b5', '#b97c53', '#e0ab80'];
@@ -416,9 +485,11 @@ people.forEach((p, i) => {
   p.pin = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.3, 12), new THREE.MeshBasicMaterial({ color:roleColor(p.role) }));
   p.pin.rotation.x = Math.PI; p.pin.position.y = 1.72; p.mesh.add(p.pin);
   scene.add(p.mesh);
+  p.mesh.userData.person = p;
   p.tag = document.createElement('div'); p.tag.className = 'tag'; p.tag.hidden = true;
   sceneEl.append(p.tag);
   p.heading = Math.PI; p.walk = null; p.seenActive = false; p.placed = false;
+  p.hadIssue = false; p.jumpUntil = 0; p.issueLast = null;
   p.speed = 2000 + Math.random() * 900;
 });
 
@@ -501,9 +572,12 @@ function drawPerson(p, a) {
     if (active && !p.seenActive) { leaveSpot(p); sendTo(p, seat[0], seat[1], Math.PI); }
     else if (!active && p.seenActive) goIdle(p);
   }
+  if (p.seenActive && !active && p.hadIssue) { p.jumpUntil = performance.now() + 1700; ding(880, 0.35); }
+  p.hadIssue = active && !!(a && a.issue);
+  if (active && a && a.issue) p.issueLast = a.issue;
   p.seenActive = active;
-  const glow = p.role === 'manager' ? mglow : DESKS[p.role][p.slot].glow;
-  glow.visible = active;
+  const screen = p.role === 'manager' ? mscreen : DESKS[p.role][p.slot].screen;
+  screen.visible = active;
   const text = active ? ((a && a.text) || 'Садится за работу')
     : (p.role === 'manager' ? ((a && a.text) || 'Ждёт задач') : 'Прогулка, кофе, лаунж');
   p.tag.hidden = false;
@@ -559,6 +633,32 @@ function draw(s) {
   byId('notice').textContent = s.board.error || '';
   drawBoardPanel(s.board);
   drawBoardTexture(s.board.items);
+  drawPrTexture(s.prs || { items:[], error:null });
+  // маяк: агент остановился и ждёт хозяина
+  const WAIT_RE = /ждёт|ждат|нужен|нужно|вопрос|wait/i;
+  let waiting = null;
+  for (const a of s.staff) if (a.active && WAIT_RE.test(a.text || '')) { waiting = a; break; }
+  const banner = byId('banner');
+  if (waiting) {
+    if (!window.__wasWaiting) ding(220, 0.5);
+    banner.hidden = false;
+    banner.textContent = `${NAMES[waiting.role]} ${waiting.slot + 1} ждёт вас — #${waiting.issue}: ${cut(waiting.text || '', 60)}`;
+  } else banner.hidden = true;
+  window.__wasWaiting = !!waiting;
+  // экраны-«терминалы»: живой хвост событий роли
+  for (const a of s.staff) {
+    if (!a.active) continue;
+    const desk = DESKS[a.role][a.slot];
+    paintScreen(desk.ctx, desk.tex, [a.text || 'Работает'].concat(
+      s.feed.filter(f => f.who === a.role).slice(0, 3).map(f => `> ${f.text}`)));
+  }
+  if (s.manager.active) paintScreen(mctx, mtex, [s.manager.text || '']);
+  // готовых задач больше, чем свободных разработчиков — намёк про интернов
+  const ready = s.board.items.filter(t => ['Ready', 'Backlog'].includes(t.status)).length;
+  const devsBusy = s.staff.filter(a => a.role === 'developer' && a.active).length;
+  const hintwait = byId('hintwait');
+  hintwait.hidden = !(ready >= 2 && devsBusy >= 2);
+  if (!hintwait.hidden) hintwait.textContent = `Готовых задач: ${ready} — оба разработчика заняты, наймите интернов`;
 }
 
 function demoState() {
@@ -585,6 +685,57 @@ async function tick() {
   } catch { byId('notice').textContent = 'Нет связи с офисом.'; }
   setTimeout(tick, 1000);
 }
+
+// ---------- звук, клик по человечку → задание ----------
+let audioCtx = null;
+function ensureAudio() {
+  if (audioCtx === null) { try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch { audioCtx = false; } }
+  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+  return audioCtx && audioCtx.state === 'running' ? audioCtx : null;
+}
+function ding(freq, dur) {
+  const ac = ensureAudio(); if (!ac) return;
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.frequency.value = freq; o.type = 'sine';
+  g.gain.setValueAtTime(0.12, ac.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + dur);
+  o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + dur);
+}
+renderer.domElement.addEventListener('pointerdown', () => ensureAudio());
+const ray = new THREE.Raycaster(), mouseNDC = new THREE.Vector2();
+let clickStart = null;
+renderer.domElement.addEventListener('pointerdown', e => { clickStart = { x:e.clientX, y:e.clientY }; });
+renderer.domElement.addEventListener('pointerup', e => {
+  if (!clickStart) return;
+  const moved = Math.hypot(e.clientX - clickStart.x, e.clientY - clickStart.y);
+  clickStart = null;
+  if (moved > 6) return;
+  const r = renderer.domElement.getBoundingClientRect();
+  mouseNDC.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(mouseNDC, camera);
+  const hits = ray.intersectObjects(people.map(p => p.mesh), true);
+  if (!hits.length) return;
+  let node = hits[0].object;
+  while (node && !node.userData.person) node = node.parent;
+  if (node) openAssign(node.userData.person);
+});
+const assignOverlay = byId('assign');
+function openAssign(p) {
+  byId('assignWho').textContent = `${NAMES[p.role]} ${p.role === 'manager' ? '' : p.slot + 1}`;
+  byId('assignWho').dataset.role = p.role;
+  byId('assignIssue').value = p.issueLast ? String(p.issueLast) : '';
+  byId('assignText').value = '';
+  assignOverlay.hidden = false;
+  byId('assignText').focus();
+}
+byId('assignCancel').onclick = () => assignOverlay.hidden = true;
+byId('assignGo').onclick = () => {
+  fetch('/note', { method:'POST', headers:{ 'Content-Type':'application/json' },
+    body: JSON.stringify({ role: byId('assignWho').dataset.role || 'developer',
+      issue: parseInt(byId('assignIssue').value, 10) || 0,
+      text: byId('assignText').value.trim() }) });
+  assignOverlay.hidden = true;
+};
 tick();
 
 // ---------- движение и камера, каждый кадр ----------
@@ -608,7 +759,7 @@ for (const p of people) {
     p.mesh.position.y = Math.abs(Math.sin(phase)) * 0.045;
     if (k >= 1) { p.walk = null; if (p.headingAfter !== undefined) { p.headingGoal = p.headingAfter; p.headingAfter = undefined; } }
   } else {
-    // стоит: дышит; у работающего за столом — руки «печатают»
+    // стоит: дышит; у работающего за столом — руки «печатают»; закончил — прыгает от радости
     const damp = Math.min(1, dt * 8);
     p.legL.rotation.x += (0 - p.legL.rotation.x) * damp;
     p.legR.rotation.x += (0 - p.legR.rotation.x) * damp;
@@ -617,7 +768,14 @@ for (const p of people) {
     const wobble = typing ? Math.sin(now / 90 + p.speed) * 0.09 : 0;
     p.armL.rotation.x += (rest + wobble - p.armL.rotation.x) * damp;
     p.armR.rotation.x += (rest - wobble - p.armR.rotation.x) * damp;
-    p.mesh.position.y = 0.012 + Math.sin(now / 700 + p.speed) * 0.012;
+    let y = 0.012 + Math.sin(now / 700 + p.speed) * 0.012;
+    if (p.jumpUntil) {
+      if (now < p.jumpUntil) {
+        const t = (now - (p.jumpUntil - 1700)) / 1700;
+        y += Math.abs(Math.sin(t * Math.PI * 3)) * (1 - t) * 0.3;
+      } else p.jumpUntil = 0;
+    }
+    p.mesh.position.y = y;
   }
   if (p.headingGoal !== undefined) {
     p.heading = lerpAngle(p.heading, p.headingGoal, 1 - Math.exp(-dt * 6));

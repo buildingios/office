@@ -20,6 +20,42 @@ BOARD_EVERY = 60
 
 board = {"items": [], "error": None, "at": 0}
 board_lock = threading.Lock()
+prs = {"items": [], "error": None, "at": 0}
+prs_lock = threading.Lock()
+QUEUE = os.path.join(HERE, "queue.jsonl")
+PRS_EVERY = 90
+
+
+def append_jsonl(path, record):
+    with open(path, "a", encoding="utf-8") as out:
+        out.write(json.dumps(record, ensure_ascii=False) + "\n")
+
+
+def refresh_prs():
+    """Открытые pull request'ы репозитория доски, обновляются в фоне."""
+    if time.time() - prs["at"] < PRS_EVERY or not prs_lock.acquire(blocking=False):
+        return
+
+    def load():
+        try:
+            out = subprocess.run(
+                ["gh", "pr", "list", "-R", f"{BOARD_OWNER}/{BOARD_REPO}",
+                 "--json", "number,title,author,updatedAt", "--limit", "6"],
+                capture_output=True, text=True, timeout=30, check=True,
+            ).stdout
+            prs["items"] = [
+                {"number": r["number"], "title": r["title"], "author": r["author"]["login"],
+                 "updated": r["updatedAt"][:16].replace("T", " ")}
+                for r in json.loads(out)
+            ]
+            prs["error"] = None
+        except Exception:
+            prs["error"] = "Список PR не отвечает"
+        finally:
+            prs["at"] = time.time()
+            prs_lock.release()
+
+    threading.Thread(target=load, daemon=True).start()
 
 
 def read_events():
@@ -160,9 +196,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, "text/html; charset=utf-8", page.read())
         if path == "/state":
             refresh_board()
+            refresh_prs()
             state = build_state(read_events(), time.time())
             state["board"] = {"items": board["items"], "error": board["error"], "loaded": board["at"] > 0}
+            state["prs"] = {"items": prs["items"], "error": prs["error"], "loaded": prs["at"] > 0}
             return self.reply(200, "application/json", json.dumps(state, ensure_ascii=False).encode())
+        if path == "/lite":
+            with open(os.path.join(HERE, "lite.html"), "rb") as page:
+                return self.reply(200, "text/html; charset=utf-8", page.read())
         if path.startswith("/vendor/") and path.endswith(".js"):
             name = os.path.basename(path)
             full = os.path.join(HERE, "vendor", name)
@@ -170,6 +211,25 @@ class Handler(BaseHTTPRequestHandler):
                 with open(full, "rb") as source:
                     return self.reply(200, "text/javascript", source.read())
         self.reply(404, "text/plain", b"")
+
+    def do_POST(self):
+        if self.headers.get("Host") not in (f"127.0.0.1:{PORT}", f"localhost:{PORT}"):
+            return self.reply(403, "text/plain", b"")
+        if self.path.split("?")[0] != "/note":
+            return self.reply(404, "text/plain", b"")
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+            data = json.loads(self.rfile.read(length) or b"{}")
+        except Exception:
+            return self.reply(400, "text/plain", b"bad json")
+        role = str(data.get("role") or "developer")[:20]
+        issue = int(data.get("issue") or 0) or None
+        text = str(data.get("text") or "")[:200]
+        record = {"ts": time.time(), "event": "PreToolUse", "session": "web", "agent": "", "role": "",
+                  "issue": issue, "text": f"Задание ({role}): {text or 'без описания'}"[:120]}
+        append_jsonl(EVENTS, record)
+        append_jsonl(QUEUE, {"ts": time.time(), "role": role, "issue": issue, "text": text})
+        return self.reply(200, "application/json", json.dumps({"ok": True}).encode())
 
     def reply(self, code, kind, body):
         self.send_response(code)
