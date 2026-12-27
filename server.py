@@ -40,7 +40,7 @@ def refresh_prs():
         try:
             out = subprocess.run(
                 ["gh", "pr", "list", "-R", f"{BOARD_OWNER}/{BOARD_REPO}",
-                 "--json", "number,title,author,updatedAt", "--limit", "6"],
+                 "--json", "number,title,author,updatedAt", "--limit", "10"],
                 capture_output=True, text=True, timeout=30, check=True,
             ).stdout
             prs["items"] = [

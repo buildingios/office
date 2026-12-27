@@ -198,8 +198,8 @@ art(-0.7, (g, w, h) => { // ракета
   g.fillStyle = '#23775a'; g.font = `${Math.round(h * 0.42)}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillText('🚀', w / 2, h * 0.52);
 });
-// четвёртая картина остаётся на передней стене, рядом с доской
-box(1.5, 1.14, 0.06, 0x8b6b4a, 7.6, 1.72, -9.13);
+// четвёртая картина — на передней стене, слева от доски задач
+box(1.5, 1.14, 0.06, 0x8b6b4a, -9.1, 1.72, -9.13);
 const warmCanvas = document.createElement('canvas'); warmCanvas.width = 160; warmCanvas.height = 120;
 const warmCtx = warmCanvas.getContext('2d');
 warmCtx.fillStyle = '#f6e8dc'; warmCtx.fillRect(0, 0, 160, 120);
@@ -207,7 +207,7 @@ warmCtx.fillStyle = '#b4571f'; warmCtx.font = '600 19px -apple-system, sans-seri
 warmCtx.fillText('маленькие', 80, 41); warmCtx.fillText('шаги каждый день', 80, 74);
 const warmTex = new THREE.CanvasTexture(warmCanvas); warmTex.colorSpace = THREE.SRGBColorSpace;
 const warmArt = new THREE.Mesh(new THREE.PlaneGeometry(1.36, 1.0), new THREE.MeshBasicMaterial({ map:warmTex }));
-warmArt.position.set(7.6, 1.72, -9.09); scene.add(warmArt);
+warmArt.position.set(-9.1, 1.72, -9.09); scene.add(warmArt);
 // часы на восточной стене
 const clockGroup = new THREE.Group(); clockGroup.position.set(12.18, 2.25, 3.85); clockGroup.rotation.y = -Math.PI / 2; scene.add(clockGroup);
 const clockFace = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.05, 24), std(0xfffdf8));
@@ -415,26 +415,28 @@ function drawBoardTexture(items) {
   boardTexture.needsUpdate = true;
 }
 
-// PR-доска на западной стене: открытые pull request'ы репозитория
-const prCanvas = document.createElement('canvas'); prCanvas.width = 780; prCanvas.height = 290;
+// PR-доска на передней стене, встык справа от доски задач: тот же размер шрифта, растянута до угла
+const prCanvas = document.createElement('canvas'); prCanvas.width = 1024; prCanvas.height = 790;
 const prTexture = new THREE.CanvasTexture(prCanvas); prTexture.colorSpace = THREE.SRGBColorSpace;
-const prMesh = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 1.9), new THREE.MeshBasicMaterial({ map:prTexture }));
-prMesh.position.set(-12.16, 1.55, -2.2); prMesh.rotation.y = Math.PI / 2; scene.add(prMesh);
+const prMesh = new THREE.Mesh(new THREE.PlaneGeometry(7.4, 5.7), new THREE.MeshBasicMaterial({ map:prTexture }));
+prMesh.position.set(9.1, 2.95, -9.17); // встык к доске задач: 5.4 + 3.7
+scene.add(prMesh);
 function drawPrTexture(prs) {
   const g = prCanvas.getContext('2d');
-  g.fillStyle = '#f6f1e4'; g.fillRect(0, 0, 780, 290);
-  g.strokeStyle = '#c9b998'; g.lineWidth = 12; g.strokeRect(6, 6, 768, 278);
-  g.fillStyle = '#5d6b75'; g.font = '600 34px -apple-system, sans-serif';
-  g.fillText(`Pull Requests · ${prs.items.length}`, 30, 52);
-  g.font = '500 28px -apple-system, sans-serif';
-  prs.items.slice(0, 5).forEach((r, n) => {
-    const y = 96 + n * 42;
-    g.fillStyle = '#bfdcf2'; g.beginPath(); g.roundRect(30, y - 26, 64, 34, 8); g.fill();
-    g.fillStyle = '#23303a'; g.fillText(`#${r.number}`, 40, y);
-    g.fillText(cut(r.title, 36), 118, y);
-    g.fillStyle = '#5d6b75'; g.fillText('@' + r.author, 620, y);
+  g.fillStyle = '#f6f1e4'; g.fillRect(0, 0, 1024, 790);
+  g.strokeStyle = '#c9b998'; g.lineWidth = 14; g.strokeRect(7, 7, 1010, 776);
+  g.fillStyle = '#5d6b75'; g.font = '600 40px -apple-system, sans-serif';
+  g.fillText(`Pull Requests · ${prs.items.length}`, 40, 70);
+  prs.items.slice(0, 6).forEach((r, n) => {
+    const y = 140 + n * 100;
+    g.fillStyle = '#bfdcf2'; g.beginPath(); g.roundRect(40, y, 150, 60, 14); g.fill();
+    g.fillStyle = '#23303a'; g.font = '600 34px -apple-system, sans-serif';
+    g.fillText(`#${r.number}`, 115, y + 42);
+    g.fillText(cut(r.title, 42), 220, y + 30);
+    g.fillStyle = '#5d6b75'; g.font = '500 26px -apple-system, sans-serif';
+    g.fillText(`@${r.author} · ${r.updated}`, 220, y + 72);
   });
-  if (!prs.items.length) { g.fillStyle = '#5d6b75'; g.font = '500 28px sans-serif'; g.fillText(prs.error || 'Открытых PR нет', 30, 110); }
+  if (!prs.items.length) { g.fillStyle = '#5d6b75'; g.font = '500 34px sans-serif'; g.fillText(prs.error || 'Открытых PR нет', 40, 200); }
   prTexture.needsUpdate = true;
 }
 
