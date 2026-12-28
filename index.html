@@ -148,58 +148,71 @@ for (let row = 0; row < 8; row++) {
 }
 const woodTex = new THREE.CanvasTexture(woodCanvas);
 woodTex.colorSpace = THREE.SRGBColorSpace;
-woodTex.wrapS = woodTex.wrapT = THREE.RepeatWrapping; woodTex.repeat.set(7, 5.4);
-const floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(26, 20), new THREE.MeshStandardMaterial({ map:woodTex, roughness:0.92 }));
+woodTex.wrapS = woodTex.wrapT = THREE.RepeatWrapping; woodTex.repeat.set(5.6, 4.9);
+const floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(20.8, 18), new THREE.MeshStandardMaterial({ map:woodTex, roughness:0.92 }));
 floorMesh.rotation.x = -Math.PI / 2; floorMesh.receiveShadow = true; scene.add(floorMesh);
 const rug = (x, z, w, d, color) => flat(x, z, w, d, color, { transparent:true, opacity:0.85 });
 rug(-6.5, -0.5, 3.6, 7.4, 0xdfe3d8); rug(0, -0.5, 3.6, 7.4, 0xf0e4cb); rug(6.5, -0.5, 3.6, 7.4, 0xe4dcd6);
-rug(-8.9, -6.4, 7.2, 5.2, 0xefe6d3); rug(-8, 5.4, 5.4, 4.4, 0xefe3cf); rug(10, 6.4, 4.6, 4.6, 0xf0e6d2);
+rug(-7.6, -5.8, 4.5, 4.7, 0xefe6d3); rug(-7.6, 4.9, 4.5, 4.0, 0xefe3cf); rug(8.7, 5.8, 1.9, 4.1, 0xf0e6d2);
 
 // стены: северная — высокая, на ней доска задач напротив зрителя; восточная — по высоте интерьера, с окнами и декором
-box(26, 6.3, 0.4, 0xf3ecdd, 0, 3.15, -9.4);
-box(0.4, 2.6, 19.2, 0xf3ecdd, -12.6, 1.3, -0.1);
-box(0.4, 2.6, 19.2, 0xf3ecdd, 12.4, 1.3, -0.1);
-box(8.4, 2.3, 0.28, 0xeee5d2, -8.4, 1.15, -3.3);
+box(20.8, 6.3, 0.4, 0xf3ecdd, 0, 3.15, -8.46);
+box(0.4, 2.6, 17.3, 0xf3ecdd, -10.08, 1.3, -0.09);
+box(0.4, 2.6, 17.3, 0xf3ecdd, 9.92, 1.3, -0.09);
+// перегородка кабинета менеджера: глухие части слева и справа, над окном и под окном
+box(0.95, 2.3, 0.28, 0xeee5d2, -9.475, 1.15, -3.3);
+box(3.75, 2.3, 0.28, 0xeee5d2, -5.125, 1.15, -3.3);
+box(2.0, 0.35, 0.28, 0xeee5d2, -8.0, 2.125, -3.3);
+box(2.0, 0.7, 0.28, 0xeee5d2, -8.0, 0.35, -3.3);
+// стекло и рама окна в перегородке: видно, что делает менеджер, и его экран
+const partGlass = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.15),
+  new THREE.MeshBasicMaterial({ color:0xbfe0ef, transparent:true, opacity:0.28 }));
+partGlass.position.set(-8.0, 1.325, -3.3); scene.add(partGlass);
+box(2.1, 0.1, 0.32, 0xd8ccb0, -8.0, 1.99, -3.3);
+box(2.1, 0.1, 0.32, 0xd8ccb0, -8.0, 0.66, -3.3);
+box(0.1, 1.25, 0.32, 0xd8ccb0, -9.05, 1.325, -3.3);
+box(0.1, 1.25, 0.32, 0xd8ccb0, -6.95, 1.325, -3.3);
+box(2.0, 0.07, 0.3, 0xd8ccb0, -8.0, 1.325, -3.3);
 // окна на восточной стене и свет из них
-for (const wz of [-4.4, 2.2]) {
+for (const wz of [-4.0, 2.0]) {
   const glass = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.3), new THREE.MeshBasicMaterial({ color:0xbfe0ef }));
-  glass.position.set(12.18, 1.6, wz); glass.rotation.y = -Math.PI / 2; scene.add(glass);
-  box(0.1, 0.12, 2.5, 0xd8ccb0, 12.2, 2.32, wz);
-  const light = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 2.4), new THREE.MeshBasicMaterial({ color:0xfff6d8, transparent:true, opacity:0.25 }));
-  light.rotation.x = -Math.PI / 2; light.position.set(10.2, 0.015, wz); scene.add(light);
+  glass.position.set(9.7, 1.6, wz); glass.rotation.y = -Math.PI / 2; scene.add(glass);
+  box(0.1, 0.12, 2.3, 0xd8ccb0, 9.72, 2.32, wz);
+  const light = new THREE.Mesh(new THREE.PlaneGeometry(2.9, 2.2), new THREE.MeshBasicMaterial({ color:0xfff6d8, transparent:true, opacity:0.25 }));
+  light.rotation.x = -Math.PI / 2; light.position.set(7.7, 0.015, wz); scene.add(light);
 }
 // плинтусы и шторы
-box(25.6, 0.16, 0.07, 0xd9cbae, 0, 0.08, -9.17);
-box(0.07, 0.16, 18.4, 0xd9cbae, -12.37, 0.08, -0.1);
-box(0.07, 0.16, 18.4, 0xd9cbae, 12.36, 0.08, -0.1);
-for (const cz of [-5.4, -3.4, 1.1, 3.3]) box(0.1, 1.66, 0.36, 0xd98e5f, 12.18, 1.6, cz);
+box(20.4, 0.16, 0.07, 0xd9cbae, 0, 0.08, -8.23);
+box(0.07, 0.16, 16.6, 0xd9cbae, -9.85, 0.08, -0.09);
+box(0.07, 0.16, 16.6, 0xd9cbae, 9.75, 0.08, -0.09);
+for (const cz of [-4.9, -3.1, 1.0, 3.0]) box(0.1, 1.66, 0.36, 0xd98e5f, 9.7, 1.6, cz);
 // картины на восточной стене: рамка и рисованный холст
 function art(z, paint) {
-  box(0.06, 1.14, 1.5, 0x8b6b4a, 12.23, 1.72, z);
+  box(0.06, 1.14, 1.5, 0x8b6b4a, 9.75, 1.72, z);
   const c = document.createElement('canvas'); c.width = 160; c.height = 120;
   paint(c.getContext('2d'), c.width, c.height);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   const m = new THREE.Mesh(new THREE.PlaneGeometry(1.36, 1.0), new THREE.MeshBasicMaterial({ map:t }));
-  m.position.set(12.16, 1.72, z); m.rotation.y = -Math.PI / 2; scene.add(m);
+  m.position.set(9.68, 1.72, z); m.rotation.y = -Math.PI / 2; scene.add(m);
 }
-art(-6.3, (g, w, h) => { // горы и солнце
+art(-5.7, (g, w, h) => { // горы и солнце
   g.fillStyle = '#bcd9e8'; g.fillRect(0, 0, w, h);
   g.fillStyle = '#f2c894'; g.beginPath(); g.arc(w * 0.78, h * 0.24, h * 0.14, 0, 7); g.fill();
   g.fillStyle = '#4d8a5f'; g.beginPath(); g.moveTo(w * 0.08, h * 0.8); g.lineTo(w * 0.4, h * 0.28); g.lineTo(w * 0.68, h * 0.8); g.fill();
   g.fillStyle = '#3c7050'; g.beginPath(); g.moveTo(w * 0.45, h * 0.8); g.lineTo(w * 0.7, h * 0.42); g.lineTo(w * 0.95, h * 0.8); g.fill();
 });
-art(-2.5, (g, w, h) => { // чашка кофе
+art(-2.25, (g, w, h) => { // чашка кофе
   g.fillStyle = '#f6efe0'; g.fillRect(0, 0, w, h);
   g.fillStyle = '#7a4b8c'; g.font = `${Math.round(h * 0.52)}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillText('☕', w / 2, h * 0.54);
 });
-art(-0.7, (g, w, h) => { // ракета
+art(-0.63, (g, w, h) => { // ракета
   g.fillStyle = '#e8f0e4'; g.fillRect(0, 0, w, h);
   g.fillStyle = '#23775a'; g.font = `${Math.round(h * 0.42)}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillText('🚀', w / 2, h * 0.52);
 });
 // четвёртая картина — на передней стене, слева от доски задач
-box(1.5, 1.14, 0.06, 0x8b6b4a, -9.1, 1.72, -9.13);
+box(1.5, 1.14, 0.06, 0x8b6b4a, -7.3, 1.72, -8.21);
 const warmCanvas = document.createElement('canvas'); warmCanvas.width = 160; warmCanvas.height = 120;
 const warmCtx = warmCanvas.getContext('2d');
 warmCtx.fillStyle = '#f6e8dc'; warmCtx.fillRect(0, 0, 160, 120);
@@ -207,9 +220,9 @@ warmCtx.fillStyle = '#b4571f'; warmCtx.font = '600 19px -apple-system, sans-seri
 warmCtx.fillText('маленькие', 80, 41); warmCtx.fillText('шаги каждый день', 80, 74);
 const warmTex = new THREE.CanvasTexture(warmCanvas); warmTex.colorSpace = THREE.SRGBColorSpace;
 const warmArt = new THREE.Mesh(new THREE.PlaneGeometry(1.36, 1.0), new THREE.MeshBasicMaterial({ map:warmTex }));
-warmArt.position.set(-9.1, 1.72, -9.09); scene.add(warmArt);
+warmArt.position.set(-7.3, 1.72, -8.17); scene.add(warmArt);
 // часы на восточной стене
-const clockGroup = new THREE.Group(); clockGroup.position.set(12.18, 2.25, 3.85); clockGroup.rotation.y = -Math.PI / 2; scene.add(clockGroup);
+const clockGroup = new THREE.Group(); clockGroup.position.set(9.7, 2.25, 3.47); clockGroup.rotation.y = -Math.PI / 2; scene.add(clockGroup);
 const clockFace = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.05, 24), std(0xfffdf8));
 clockFace.rotation.x = Math.PI / 2; clockGroup.add(clockFace);
 const clockRig = new THREE.Group(); clockGroup.add(clockRig);
@@ -224,9 +237,9 @@ function tickClock() {
 }
 tickClock(); setInterval(tickClock, 10_000);
 // полка с книгами на западной стене
-box(0.26, 0.08, 2.8, 0x8b6b4a, -12.28, 1.5, -6.4);
+box(0.26, 0.08, 2.5, 0x8b6b4a, -9.76, 1.5, -5.76);
 for (const [i, bc] of [[0, 0xb4571f], [1, 0x2867a8], [2, 0x23775a], [3, 0x7a4b8c], [4, 0xc2b280], [5, 0x9c2f1c], [6, 0x2867a8]].entries())
-  box(0.17, 0.36, 0.24, bc[1], -12.28, 1.73, -7.5 + i * 0.34);
+  box(0.17, 0.36, 0.24, bc[1], -9.76, 1.73, -6.75 + i * 0.3);
 
 // стол: столешница, монитор со светящимся экраном, стул
 const DESKS = { developer:[[-6.5, -2.5], [-6.5, 1.5]], tester:[[0, -2.5], [0, 1.5]], reviewer:[[6.5, -2.5], [6.5, 1.5]] };
@@ -238,17 +251,79 @@ function makeDesk(x, z) {
   const g = c.getContext('2d');
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
   const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 0.5), new THREE.MeshBasicMaterial({ map:tex }));
-  screen.position.set(x, 1.05, z - 0.30); screen.visible = false; scene.add(screen);
+  screen.position.set(x, 1.05, z - 0.30); screen.visible = true; scene.add(screen);
   cyl(0.36, 0.4, 0.5, 0xd8cfba, x, 0.25, z + 0.95);
-  return { seat:[x, z + 0.95], screen, ctx:g, tex };
+  return { seat:[x, z + 0.95], screen, ctx:g, tex, tail:[], code: makeCode() };
 }
-function paintScreen(ctx, tex, lines) {
-  ctx.fillStyle = '#1d2730'; ctx.fillRect(0, 0, 256, 128);
-  ctx.font = '13px Menlo, monospace'; ctx.textBaseline = 'top';
-  const rows = lines.slice(-4);
-  rows.forEach((line, i) => { ctx.fillStyle = '#9fc7a8'; ctx.fillText(cut(line, 32), 8, 10 + i * 28); });
-  ctx.fillStyle = (Date.now() / 500 | 0) % 2 ? '#ffe08a' : '#1d2730';
-  ctx.fillText('▌', 8, 10 + rows.length * 28);
+// заставка мониторов: бегущий псевдокод с подсветкой синтаксиса
+const FAKE_CODE = [
+  'const leads = await api.get("/leads")',
+  'if (lead.score > 80) route(lead, "vip")',
+  '// TODO: retry on 429',
+  'def calc_total(order):',
+  '    return sum(i.price * i.qty)',
+  'for (const t of board.tasks) {',
+  '  if (t.status === "Ready") take(t)',
+  'await db.execute(sql, params)',
+  'app.post("/webhook", on_event)',
+  'const cfg = read_config("app.ini")',
+  'logger.info("sync done in %sms", ms)',
+  'function debounce(fn, ms) {',
+  '  let h; return (...a) => {',
+  '    clearTimeout(h)',
+  '    h = setTimeout(() => fn(...a), ms)',
+  '  }',
+  '}',
+  'const kpi = { calls: 12, deals: 3 }',
+  'git push origin feature/score-api',
+  'pytest tests/ -k "refund" -x',
+  'SELECT id, name FROM shop WHERE active',
+  'await cache.set("lead:" + id, json)',
+  'render(Board, items: tasks)',
+  'async function poll() {',
+  '  const r = await fetch("/state")',
+  '  return r.json()',
+  '}',
+  '# миграция: индекс на created_at',
+  'CREATE INDEX ON leads (owner_id)',
+  'export function maskPhone(p) {',
+  '  return p.replace(/(\\d{3})\\d+(\\d{2})/, ...)',
+  '}',
+  'setInterval(beat, 30000)',
+];
+function drawCodeLine(ctx, line, x, y) {
+  for (const tok of line.split(/(\s+)/)) {
+    if (!tok.trim()) { x += ctx.measureText(tok).width; continue; }
+    ctx.fillStyle = /^(const|let|var|function|return|if|else|for|while|await|async|new|def|class|import|from|try|except|print|export)$/.test(tok) ? '#d98e5f'
+      : /^["'`]/.test(tok) ? '#9fc7a8'
+      : /^-?\d/.test(tok) ? '#7fc8d8'
+      : /^(\/\/|#)/.test(tok) ? '#4d5d68'
+      : /\(/.test(tok) ? '#c8b7e8'
+      : '#8ea9b8';
+    ctx.fillText(tok, x, y);
+    x += ctx.measureText(tok).width;
+  }
+}
+let codeSeq = 0;
+const makeCode = () => ({ off: 0, top: (codeSeq++ * 11) % FAKE_CODE.length, lines: FAKE_CODE });
+function paintScreen(ctx, tex, tail, code) {
+  // фон: бегущий код
+  ctx.fillStyle = '#0f1720'; ctx.fillRect(0, 0, 256, 128);
+  ctx.font = '11px Menlo, monospace'; ctx.textBaseline = 'top';
+  const lh = 15;
+  for (let i = 0; i < 10; i++)
+    drawCodeLine(ctx, code.lines[(code.top + i) % code.lines.length], 6, i * lh - code.off);
+  code.off += 1.5;
+  if (code.off >= lh) { code.off -= lh; code.top = (code.top + 1) % code.lines.length; }
+  // работающий агент: поверх кода — живой хвост событий
+  if (tail.length) {
+    const rows = tail.slice(-4), ph = rows.length * 16 + 14;
+    ctx.fillStyle = 'rgba(10, 16, 22, 0.75)'; ctx.fillRect(0, 128 - ph, 256, ph);
+    ctx.font = '12px Menlo, monospace';
+    rows.forEach((line, i) => { ctx.fillStyle = '#bfe8c8'; ctx.fillText(cut(line, 33), 8, 130 - ph + i * 16); });
+    ctx.fillStyle = (Date.now() / 400 | 0) % 2 ? '#ffe08a' : '#0f1720';
+    ctx.fillText('▌', 8, 130 - ph + rows.length * 16);
+  }
   tex.needsUpdate = true;
 }
 for (const role in DESKS) DESKS[role] = DESKS[role].map(([x, z]) => makeDesk(x, z));
@@ -261,29 +336,30 @@ mscreenCtx.width = 256; mscreenCtx.height = 128;
 const mctx = mscreenCtx.getContext('2d');
 const mtex = new THREE.CanvasTexture(mscreenCtx); mtex.colorSpace = THREE.SRGBColorSpace;
 const mscreen = new THREE.Mesh(new THREE.PlaneGeometry(0.88, 0.48), new THREE.MeshBasicMaterial({ map:mtex }));
-mscreen.position.set(-8.6, 1.04, -6.9); mscreen.visible = false; scene.add(mscreen);
+mscreen.position.set(-8.6, 1.04, -6.9); mscreen.visible = true; scene.add(mscreen);
+const mcode = makeCode(); let mtail = [];
 cyl(0.36, 0.4, 0.5, 0xd8cfba, -8.6, 0.25, -5.6);
 const MANAGER_SEAT = [-8.6, -5.6];
 
 // кухня-бар: длинная стойка с выносом, кофемашина, полка с бутылками, барные стулья
-box(0.9, 0.9, 4.6, 0x8b6b4a, 11.55, 0.45, 6.0);
-box(1.5, 0.1, 5.0, 0xf4efe3, 11.35, 0.95, 6.0);
-box(0.46, 0.55, 0.46, 0x37434c, 11.5, 1.28, 4.9);
-box(0.4, 0.06, 3.2, 0x37434c, 12.14, 1.9, 6.4);
+box(0.9, 0.9, 4.1, 0x8b6b4a, 9.07, 0.45, 5.4);
+box(1.5, 0.1, 4.5, 0xf4efe3, 8.87, 0.95, 5.4);
+box(0.46, 0.55, 0.46, 0x37434c, 9.02, 1.28, 4.4);
+box(0.4, 0.06, 2.9, 0x37434c, 9.66, 1.9, 5.76);
 for (const [bi, bc] of [[0, 0xc25b4e], [1, 0x23775a], [2, 0x7a4b8c], [3, 0xb4571f], [4, 0x2867a8], [5, 0xc2b280]])
-  cyl(0.05, 0.065, 0.32, bc, 12.08, 2.1, 5.2 + bi * 0.5);
-for (const sz of [4.9, 6.0, 7.1]) cyl(0.26, 0.3, 0.78, 0xcbb894, 10.6, 0.39, sz);
+  cyl(0.05, 0.065, 0.32, bc, 9.6, 2.1, 4.7 + bi * 0.45);
+for (const sz of [4.4, 5.4, 6.4]) cyl(0.26, 0.3, 0.78, 0xcbb894, 8.12, 0.39, sz);
 // лаунж: диван
 box(2.6, 0.5, 1.05, 0xc2d1c4, -8.6, 0.25, 6.1);
 box(2.6, 0.62, 0.3, 0xb2c2b5, -8.6, 0.75, 6.75);
-box(0.3, 0.62, 1.05, 0xb2c2b5, -10.0, 0.5, 6.1); box(0.3, 0.62, 1.05, 0xb2c2b5, -7.2, 0.5, 6.1);
+box(0.3, 0.62, 1.05, 0xb2c2b5, -9.75, 0.5, 6.1); box(0.3, 0.62, 1.05, 0xb2c2b5, -7.2, 0.5, 6.1);
 // растения
 function plant(x, z) {
   cyl(0.16, 0.2, 0.3, 0xa85c3c, x, 0.15, z);
   for (const [dx, dy, dz, r] of [[0, 0.62, 0, 0.24], [-0.12, 0.5, 0.06, 0.18], [0.12, 0.52, -0.06, 0.17]])
     { const s = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), std(0x4d8a5f)); s.position.set(x + dx, dy, z + dz); s.castShadow = true; scene.add(s); }
 }
-plant(-11.9, 8.4); plant(11.7, -8.2); plant(-3.9, 8.7); plant(4.1, 8.7);
+plant(-9.4, 7.6); plant(9.2, -7.4); plant(-3.9, 7.8); plant(4.1, 7.8);
 // подвесные лампы над зонами: тёплый свет и точки, видимые сверху
 function lamp(x, z) {
   cyl(0.018, 0.018, 0.95, 0x37434c, x, 2.16, z);
@@ -293,11 +369,11 @@ function lamp(x, z) {
   bulb.position.set(x, 1.58, z); scene.add(bulb);
   const light = new THREE.PointLight(0xffd98a, 9, 6.5, 2); light.position.set(x, 1.5, z); scene.add(light);
 }
-lamp(-6.5, -0.5); lamp(0, -0.5); lamp(6.5, -0.5); lamp(11.2, 6.0); lamp(-8.6, -6.2);
+lamp(-6.5, -0.5); lamp(0, -0.5); lamp(6.5, -0.5); lamp(8.7, 5.4); lamp(-8.6, -6.2);
 // уют на столах и диване: кружки, подушки, торшер у менеджера
 for (const [mx, mz, mc] of [[-7.2, -2.2, 0xc25b4e], [-5.9, -2.9, 0x2867a8], [-0.7, -2.2, 0x23775a], [0.7, 1.8, 0xb4571f], [5.9, -2.4, 0x7a4b8c], [7.1, 1.7, 0xc2b280]])
   cyl(0.05, 0.05, 0.1, mc, mx, 0.8, mz);
-for (const [cx, cz, cc] of [[10.9, 5.6, 0xc25b4e], [11.5, 7.0, 0x2867a8]]) cyl(0.045, 0.045, 0.09, cc, cx, 1.06, cz);
+for (const [cx, cz, cc] of [[8.42, 5.0, 0xc25b4e], [9.02, 6.3, 0x2867a8]]) cyl(0.045, 0.045, 0.09, cc, cx, 1.06, cz);
 const pillowA = box(0.52, 0.14, 0.52, 0xe8b04b, -8.9, 0.58, 6.0); pillowA.rotation.y = 0.5;
 const pillow = box(0.5, 0.14, 0.5, 0xc25b4e, -8.3, 0.58, 6.3); pillow.rotation.y = -0.35;
 // игровой уголок: большая плазма на тумбе, консоль, геймпады
@@ -362,9 +438,68 @@ function cozyRug(x, z, w, d, base, edge, round = false) {
 cozyRug(-2.6, 3.4, 2.1, 2.1, '#c96f4a', '#8f4c2e', true);            // круглый терракотовый в центре
 cozyRug(3.25, -0.6, 1.3, 5.8, '#d9c9a8', '#a8906a');                 // дорожка между зонами
 cozyRug(-8.6, 3.95, 2.4, 0.9, '#e9dbc2', '#a8906a');                 // перед плазмой
-cozyRug(11.0, 4.3, 1.9, 1.9, '#b9603f', '#7d4028', true);            // у кухни
-cozyRug(-11.3, -2.1, 1.0, 4.2, '#d8b48c', '#9c7448');                // у полки с книгами
+cozyRug(8.5, 3.9, 1.9, 1.9, '#b9603f', '#7d4028', true);             // у кухни
+cozyRug(-8.8, -1.9, 1.0, 3.8, '#d8b48c', '#9c7448');                 // у полки с книгами
 cozyRug(-3.4, -4.3, 1.6, 1.1, '#e9dbc2', '#c96f4a');                 // у выхода из кабинета
+// табасарранский ковёр в центре: бордовое поле, ступенчатые медальоны, многослойная кайма
+const tabCanvas = document.createElement('canvas'); tabCanvas.width = 512; tabCanvas.height = 384;
+(function drawTabasaran(g) {
+  const ivory = '#e9ddc2', bordo = '#8e2f26', bordoD = '#73211a', navy = '#2e4a68', terra = '#c2653a', olive = '#5d7047', gold = '#d9a441';
+  const frame = (x0, y0, x1, y1, w, color) => {
+    g.fillStyle = color;
+    g.fillRect(x0, y0, x1 - x0, w); g.fillRect(x0, y1 - w, x1 - x0, w);
+    g.fillRect(x0, y0, w, y1 - y0); g.fillRect(x1 - w, y0, w, y1 - y0);
+  };
+  const diamond = (cx, cy, r, color) => {
+    g.fillStyle = color; g.beginPath();
+    g.moveTo(cx, cy - r); g.lineTo(cx + r, cy); g.lineTo(cx, cy + r); g.lineTo(cx - r, cy);
+    g.closePath(); g.fill();
+  };
+  const stepDia = (cx, cy, r, steps, color) => { // ступенчатый ромб — как на южнодагестанских коврах
+    g.fillStyle = color;
+    const st = r / steps;
+    for (let i = 0; i < steps; i++) {
+      const w = (steps - i) * st;
+      g.fillRect(cx - w, cy - (i + 1) * st, w * 2, st);
+      g.fillRect(cx - w, cy + i * st, w * 2, st);
+    }
+    g.fillRect(cx - st * 0.9, cy - st * 0.9, st * 1.8, st * 1.8);
+  };
+  const hook = (cx, cy, s, color) => { // роговой крюк по углам поля
+    g.fillStyle = color;
+    g.fillRect(cx - s, cy - s, s * 2, s * 0.45);
+    g.fillRect(cx - s, cy - s, s * 0.45, s * 1.7);
+    g.fillRect(cx - s * 0.2, cy + s * 0.3, s * 0.45, s * 1.2);
+  };
+  g.fillStyle = bordo; g.fillRect(0, 0, 512, 384);
+  g.globalAlpha = 0.14; g.fillStyle = bordoD; // фактура фона — редкая штриховка
+  for (let x = 44; x < 468; x += 12) g.fillRect(x, 44, 4, 296);
+  g.globalAlpha = 1;
+  // кайма: чередование полос
+  frame(0, 0, 512, 384, 12, ivory);
+  frame(12, 12, 500, 372, 8, navy);
+  frame(20, 20, 492, 364, 3, gold);
+  frame(23, 23, 489, 361, 6, bordoD);
+  frame(29, 29, 483, 355, 3, gold);
+  frame(32, 32, 480, 352, 7, navy);
+  frame(39, 39, 473, 345, 4, ivory);
+  // цепочки ромбиков в тёмных полосах каймы
+  for (let x = 34; x <= 478; x += 22) { diamond(x, 16, 4, ivory); diamond(x, 368, 4, ivory); }
+  for (let y = 54; y <= 330; y += 22) { diamond(16, y, 4, ivory); diamond(496, y, 4, ivory); }
+  // три ступенчатых медальона в поле
+  stepDia(128, 192, 52, 6, ivory); stepDia(128, 192, 38, 5, navy); stepDia(128, 192, 26, 4, terra); stepDia(128, 192, 15, 3, gold);
+  stepDia(384, 192, 52, 6, ivory); stepDia(384, 192, 38, 5, navy); stepDia(384, 192, 26, 4, terra); stepDia(384, 192, 15, 3, gold);
+  stepDia(256, 192, 56, 6, ivory); stepDia(256, 192, 42, 5, olive); stepDia(256, 192, 30, 4, navy); stepDia(256, 192, 18, 3, gold); diamond(256, 192, 9, bordoD);
+  diamond(190, 192, 6, ivory); diamond(322, 192, 6, ivory);
+  diamond(256, 120, 6, ivory); diamond(256, 264, 6, ivory);
+  diamond(128, 110, 5, ivory); diamond(384, 110, 5, ivory); diamond(128, 274, 5, ivory); diamond(384, 274, 5, ivory);
+  hook(78, 88, 16, navy); hook(434, 88, 16, olive); hook(78, 296, 16, olive); hook(434, 296, 16, navy);
+})(tabCanvas.getContext('2d'));
+const tabTex = new THREE.CanvasTexture(tabCanvas); tabTex.colorSpace = THREE.SRGBColorSpace;
+const tabRug = new THREE.Mesh(new THREE.PlaneGeometry(5.3, 4.0),
+  new THREE.MeshStandardMaterial({ map: tabTex, transparent: true, roughness: 1 }));
+tabRug.rotation.x = -Math.PI / 2; tabRug.position.set(1.15, 0.02, 5.85); tabRug.receiveShadow = true;
+scene.add(tabRug);
 // уснувший кот на диване: тёплый комочек
 const cat = new THREE.Group(); cat.position.set(-7.5, 0.6, 6.2); cat.rotation.y = 0.9; scene.add(cat);
 const catBody = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 10), std(0xe8955d));
@@ -381,17 +516,17 @@ catTail.rotation.x = Math.PI / 2; catTail.rotation.z = 0.5; catTail.position.set
 box(0.44, 0.09, 0.32, 0x9c2f1c, -5.9, 0.05, 4.7).rotation.y = 0.3;
 box(0.4, 0.08, 0.3, 0x2867a8, -5.92, 0.14, 4.72).rotation.y = -0.2;
 // торшер в кабинете менеджера
-cyl(0.14, 0.18, 0.05, 0x37434c, -10.9, 0.03, -7.6);
-cyl(0.02, 0.02, 1.2, 0x37434c, -10.9, 0.65, -7.6);
+cyl(0.14, 0.18, 0.05, 0x37434c, -9.4, 0.03, -7.5);
+cyl(0.02, 0.02, 1.2, 0x37434c, -9.4, 0.65, -7.5);
 const lampShade = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.22, 18, 1, true), std(0xe8b04b, { side:THREE.DoubleSide }));
-lampShade.position.set(-10.9, 1.32, -7.6); scene.add(lampShade);
-const deskLampLight = new THREE.PointLight(0xffd98a, 6, 4.5, 2); deskLampLight.position.set(-10.9, 1.2, -7.6); scene.add(deskLampLight);
+lampShade.position.set(-9.4, 1.32, -7.5); scene.add(lampShade);
+const deskLampLight = new THREE.PointLight(0xffd98a, 6, 4.5, 2); deskLampLight.position.set(-9.4, 1.2, -7.5); scene.add(deskLampLight);
 
 // доска задач на северной стене: canvas-текстура
 const boardCanvas = document.createElement('canvas'); boardCanvas.width = 1536; boardCanvas.height = 810;
 const boardTexture = new THREE.CanvasTexture(boardCanvas); boardTexture.colorSpace = THREE.SRGBColorSpace;
 const boardMesh = new THREE.Mesh(new THREE.PlaneGeometry(10.8, 5.7), new THREE.MeshBasicMaterial({ map:boardTexture }));
-boardMesh.position.set(0, 2.95, -9.17); // напротив зрителя, на высокой северной стене
+boardMesh.position.set(0, 2.95, -8.23); // напротив зрителя, на высокой северной стене
 scene.add(boardMesh);
 function drawBoardTexture(items) {
   const g = boardCanvas.getContext('2d');
@@ -416,15 +551,15 @@ function drawBoardTexture(items) {
 }
 
 // PR-доска на передней стене, встык справа от доски задач: тот же размер шрифта, растянута до угла
-const prCanvas = document.createElement('canvas'); prCanvas.width = 1024; prCanvas.height = 790;
+const prCanvas = document.createElement('canvas'); prCanvas.width = 566; prCanvas.height = 790;
 const prTexture = new THREE.CanvasTexture(prCanvas); prTexture.colorSpace = THREE.SRGBColorSpace;
-const prMesh = new THREE.Mesh(new THREE.PlaneGeometry(7.4, 5.7), new THREE.MeshBasicMaterial({ map:prTexture }));
-prMesh.position.set(9.1, 2.95, -9.17); // встык к доске задач: 5.4 + 3.7
+const prMesh = new THREE.Mesh(new THREE.PlaneGeometry(4.1, 5.7), new THREE.MeshBasicMaterial({ map:prTexture }));
+prMesh.position.set(7.45, 2.95, -8.23); // встык к доске задач: 5.4 + 2.05
 scene.add(prMesh);
 function drawPrTexture(prs) {
   const g = prCanvas.getContext('2d');
   g.fillStyle = '#f6f1e4'; g.fillRect(0, 0, 1024, 790);
-  g.strokeStyle = '#c9b998'; g.lineWidth = 14; g.strokeRect(7, 7, 1010, 776);
+  g.strokeStyle = '#c9b998'; g.lineWidth = 14; g.strokeRect(7, 7, 552, 776);
   g.fillStyle = '#5d6b75'; g.font = '600 40px -apple-system, sans-serif';
   g.fillText(`Pull Requests · ${prs.items.length}`, 40, 70);
   prs.items.slice(0, 6).forEach((r, n) => {
@@ -432,7 +567,7 @@ function drawPrTexture(prs) {
     g.fillStyle = '#bfdcf2'; g.beginPath(); g.roundRect(40, y, 150, 60, 14); g.fill();
     g.fillStyle = '#23303a'; g.font = '600 34px -apple-system, sans-serif';
     g.fillText(`#${r.number}`, 115, y + 42);
-    g.fillText(cut(r.title, 42), 220, y + 30);
+    g.fillText(cut(r.title, 18), 220, y + 30);
     g.fillStyle = '#5d6b75'; g.font = '500 26px -apple-system, sans-serif';
     g.fillText(`@${r.author} · ${r.updated}`, 220, y + 72);
   });
@@ -496,8 +631,8 @@ people.forEach((p, i) => {
 });
 
 const spotKey = s => s[0].toFixed(1) + ',' + s[1].toFixed(1);
-const IDLE_SPOTS = [[8.4, 4.9], [10.0, 4.6], [9.6, 7.4], [9.7, 8.4], [8.5, 7.0],
-  [-6.7, 5.6], [-6.2, 6.9], [-10.2, 4.6], [-8.4, 7.4]];
+const IDLE_SPOTS = [[6.9, 3.6], [7.0, 4.8], [6.4, 6.6], [7.2, 7.4], [7.7, 8.3],
+  [-6.7, 5.6], [-6.2, 6.9], [-8.4, 3.6], [-8.4, 7.4]];
 const taken = new Set();
 function seatOf(p) {
   if (p.role === 'manager') return MANAGER_SEAT;
@@ -527,7 +662,7 @@ setInterval(() => {
 }, 6000);
 
 // ---------- камера: тянется мышью, колесо — ближе ----------
-const rig = { yaw:-0.62, pitch:0.98, radius:19, goalYaw:-0.62, goalPitch:0.98, goalRadius:19 };
+const rig = { yaw:-0.62, pitch:0.98, radius:16, goalYaw:-0.62, goalPitch:0.98, goalRadius:16 };
 const rigTarget = new THREE.Vector3(0, 0.5, 0.5);
 function resize() {
   const w = sceneEl.clientWidth, h = sceneEl.clientHeight;
@@ -578,8 +713,6 @@ function drawPerson(p, a) {
   p.hadIssue = active && !!(a && a.issue);
   if (active && a && a.issue) p.issueLast = a.issue;
   p.seenActive = active;
-  const screen = p.role === 'manager' ? mscreen : DESKS[p.role][p.slot].screen;
-  screen.visible = active;
   const text = active ? ((a && a.text) || 'Садится за работу')
     : (p.role === 'manager' ? ((a && a.text) || 'Ждёт задач') : 'Прогулка, кофе, лаунж');
   p.tag.hidden = false;
@@ -647,14 +780,14 @@ function draw(s) {
     banner.textContent = `${NAMES[waiting.role]} ${waiting.slot + 1} ждёт вас — #${waiting.issue}: ${cut(waiting.text || '', 60)}`;
   } else banner.hidden = true;
   window.__wasWaiting = !!waiting;
-  // экраны-«терминалы»: живой хвост событий роли
+  // экраны-«терминалы»: запоминаем живой хвост событий роли (рисуется каждый кадр поверх кода)
   for (const a of s.staff) {
-    if (!a.active) continue;
     const desk = DESKS[a.role][a.slot];
-    paintScreen(desk.ctx, desk.tex, [a.text || 'Работает'].concat(
-      s.feed.filter(f => f.who === a.role).slice(0, 3).map(f => `> ${f.text}`)));
+    desk.tail = a.active
+      ? [a.text || 'Работает'].concat(s.feed.filter(f => f.who === a.role).slice(0, 3).map(f => `> ${f.text}`))
+      : [];
   }
-  if (s.manager.active) paintScreen(mctx, mtex, [s.manager.text || '']);
+  mtail = s.manager.active ? [s.manager.text || ''] : [];
   // готовых задач больше, чем свободных разработчиков — намёк про интернов
   const ready = s.board.items.filter(t => ['Ready', 'Backlog'].includes(t.status)).length;
   const devsBusy = s.staff.filter(a => a.role === 'developer' && a.active).length;
@@ -748,6 +881,7 @@ const lerpAngle = (a, b, k) => {
   return a + d * k;
 };
 let last = performance.now();
+let lastScreenPaint = 0;
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
 for (const p of people) {
@@ -800,6 +934,12 @@ for (const p of people) {
     rigTarget.y + rig.radius * Math.sin(rig.pitch),
     rigTarget.z + rig.radius * cp * Math.cos(rig.yaw));
   camera.lookAt(rigTarget);
+  // мониторы перерисовываем не каждый кадр, а 8 раз в секунду — плавно и дёшево
+  if (now - lastScreenPaint > 120) {
+    lastScreenPaint = now;
+    for (const role in DESKS) for (const d of DESKS[role]) paintScreen(d.ctx, d.tex, d.tail, d.code);
+    paintScreen(mctx, mtex, mtail, mcode);
+  }
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
