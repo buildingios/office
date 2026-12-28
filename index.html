@@ -159,20 +159,19 @@ rug(-7.6, -5.8, 4.5, 4.7, 0xefe6d3); rug(-7.6, 4.9, 4.5, 4.0, 0xefe3cf); rug(8.7
 box(20.8, 6.3, 0.4, 0xf3ecdd, 0, 3.15, -8.46);
 box(0.4, 2.6, 17.3, 0xf3ecdd, -10.08, 1.3, -0.09);
 box(0.4, 2.6, 17.3, 0xf3ecdd, 9.92, 1.3, -0.09);
-// перегородка кабинета менеджера: глухие части слева и справа, над окном и под окном
-box(0.95, 2.3, 0.28, 0xeee5d2, -9.475, 1.15, -3.3);
-box(3.75, 2.3, 0.28, 0xeee5d2, -5.125, 1.15, -3.3);
-box(2.0, 0.35, 0.28, 0xeee5d2, -8.0, 2.125, -3.3);
-box(2.0, 0.7, 0.28, 0xeee5d2, -8.0, 0.35, -3.3);
-// стекло и рама окна в перегородке: видно, что делает менеджер, и его экран
-const partGlass = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.15),
+// перегородка кабинета менеджера: глухая часть справа, над окном и под окном
+box(2.65, 2.3, 0.28, 0xeee5d2, -4.575, 1.15, -3.3);
+box(4.0, 0.35, 0.28, 0xeee5d2, -7.9, 2.125, -3.3);
+box(4.0, 0.7, 0.28, 0xeee5d2, -7.9, 0.35, -3.3);
+// широкое окно от самой западной стены: видно, что делает менеджер, и его экран
+const partGlass = new THREE.Mesh(new THREE.PlaneGeometry(3.9, 1.15),
   new THREE.MeshBasicMaterial({ color:0xbfe0ef, transparent:true, opacity:0.28 }));
-partGlass.position.set(-8.0, 1.325, -3.3); scene.add(partGlass);
-box(2.1, 0.1, 0.32, 0xd8ccb0, -8.0, 1.99, -3.3);
-box(2.1, 0.1, 0.32, 0xd8ccb0, -8.0, 0.66, -3.3);
-box(0.1, 1.25, 0.32, 0xd8ccb0, -9.05, 1.325, -3.3);
-box(0.1, 1.25, 0.32, 0xd8ccb0, -6.95, 1.325, -3.3);
-box(2.0, 0.07, 0.3, 0xd8ccb0, -8.0, 1.325, -3.3);
+partGlass.position.set(-7.9, 1.325, -3.3); scene.add(partGlass);
+box(4.1, 0.1, 0.32, 0xd8ccb0, -7.9, 1.99, -3.3);
+box(4.1, 0.1, 0.32, 0xd8ccb0, -7.9, 0.66, -3.3);
+box(0.1, 1.25, 0.32, 0xd8ccb0, -9.85, 1.325, -3.3);
+box(0.1, 1.25, 0.32, 0xd8ccb0, -5.95, 1.325, -3.3);
+box(4.0, 0.07, 0.3, 0xd8ccb0, -7.9, 1.325, -3.3);
 // окна на восточной стене и свет из них
 for (const wz of [-4.0, 2.0]) {
   const glass = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.3), new THREE.MeshBasicMaterial({ color:0xbfe0ef }));
@@ -500,6 +499,38 @@ const tabRug = new THREE.Mesh(new THREE.PlaneGeometry(5.3, 4.0),
   new THREE.MeshStandardMaterial({ map: tabTex, transparent: true, roughness: 1 }));
 tabRug.rotation.x = -Math.PI / 2; tabRug.position.set(1.15, 0.02, 5.85); tabRug.receiveShadow = true;
 scene.add(tabRug);
+// бильярдный стол на ковре: зелёное сукно, деревянные борта, лузы и шары
+box(2.4, 0.14, 1.4, 0x6b4a2f, 1.15, 0.8, 5.85);              // рама
+box(2.16, 0.05, 1.16, 0x2f7d4f, 1.15, 0.88, 5.85);           // сукно
+box(1.9, 0.07, 0.1, 0x5d3f28, 1.15, 0.92, 5.32);             // внутренние борта
+box(1.9, 0.07, 0.1, 0x5d3f28, 1.15, 0.92, 6.38);
+box(0.1, 0.07, 1.0, 0x5d3f28, 0.12, 0.92, 5.85);
+box(0.1, 0.07, 1.0, 0x5d3f28, 2.18, 0.92, 5.85);
+const POCKETS_ABS = [[0.13, 5.34], [2.17, 5.34], [0.13, 6.36], [2.17, 6.36], [1.15, 5.32], [1.15, 6.38]];
+for (const [px, pz] of POCKETS_ABS) cyl(0.075, 0.075, 0.08, 0x141414, px, 0.9, pz); // лузы
+for (const [lx, lz] of [[0.9, 5.5], [1.4, 5.5], [0.9, 6.2], [1.4, 6.2]])
+  box(0.16, 0.72, 0.16, 0x4b3524, lx, 0.36, lz);             // ножки
+const poolBalls = [];
+const RACK = [[0.55, 0], [0.66, -0.062], [0.66, 0.062], [0.77, -0.124], [0.77, 0], [0.77, 0.124]];
+const POOL_COLORS = [0x23303a, 0xc25b4e, 0xd9a441, 0x2867a8, 0x7a4b8c, 0x23775a];
+const cueBall = { m: new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 10), std(0xf5f0e6, { roughness:0.4 })),
+  vx:0, vz:0, sunk:false, cue:true };
+cueBall.m.position.set(0.65, 0.96, 5.95); cueBall.m.castShadow = true; scene.add(cueBall.m);
+RACK.forEach(([rx, rz], i) => {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 10), std(POOL_COLORS[i], { roughness:0.4 }));
+  m.position.set(1.15 + rx, 0.96, 5.85 + rz); m.castShadow = true; scene.add(m);
+  poolBalls.push({ m, vx:0, vz:0, sunk:false });
+});
+const allPool = [cueBall, ...poolBalls];
+function rackBalls() { // переигровка: пирамида заново
+  cueBall.m.position.set(0.65, 0.96, 5.95); cueBall.m.visible = true;
+  cueBall.vx = cueBall.vz = 0; cueBall.sunk = false;
+  RACK.forEach(([rx, rz], i) => {
+    const b = poolBalls[i];
+    b.m.position.set(1.15 + rx, 0.96, 5.85 + rz); b.m.visible = true;
+    b.vx = b.vz = 0; b.sunk = false;
+  });
+}
 // уснувший кот на диване: тёплый комочек
 const cat = new THREE.Group(); cat.position.set(-7.5, 0.6, 6.2); cat.rotation.y = 0.9; scene.add(cat);
 const catBody = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 10), std(0xe8955d));
@@ -638,13 +669,38 @@ function seatOf(p) {
   if (p.role === 'manager') return MANAGER_SEAT;
   return DESKS[p.role][p.slot].seat;
 }
+const BILLIARD_RECT = { x0:-0.35, x1:2.65, z0:4.6, z1:7.1 }; // габарит бильярда вместе с игроками
+function crossesBilliard(fx, fz, tx, tz) {
+  for (let i = 1; i < 14; i++) {
+    const t = i / 14, px = fx + (tx - fx) * t, pz = fz + (tz - fz) * t;
+    if (px > BILLIARD_RECT.x0 && px < BILLIARD_RECT.x1 && pz > BILLIARD_RECT.z0 && pz < BILLIARD_RECT.z1) return true;
+  }
+  return false;
+}
+function startLeg(p, lx, lz, total) {
+  const fx = p.mesh.position.x, fz = p.mesh.position.z;
+  const dx = lx - fx, dz = lz - fz;
+  p.headingGoal = Math.atan2(dx, dz);
+  p.walk = { fx, fz, dx, dz, t0:performance.now(), dur:Math.max(300, p.speed * Math.hypot(dx, dz) / total) };
+}
 function sendTo(p, x, z, faceAfter) {
-  const [fx, fz] = [p.mesh.position.x, p.mesh.position.z];
+  const fx = p.mesh.position.x, fz = p.mesh.position.z;
   const dx = x - fx, dz = z - fz;
   if (Math.abs(dx) + Math.abs(dz) < 0.01) { if (faceAfter !== undefined) p.headingGoal = faceAfter; return; }
-  p.headingGoal = Math.atan2(dx, dz);
   p.headingAfter = faceAfter;
-  p.walk = { fx, fz, dx, dz, t0:performance.now(), dur:p.speed };
+  p.walkTotal = Math.hypot(dx, dz);
+  if (crossesBilliard(fx, fz, x, z)) {
+    // обходим бильярд коридорами с северной/южной стороны; если стороны разные —
+    // выходим с той, где стоим, переходим на другую за торцом стола и заходим к цели
+    const zT = z < 5.85 ? 4.45 : 7.25, zS = fz < 5.85 ? 4.45 : 7.25;
+    const xS = fx < BILLIARD_RECT.x0 ? fx : fx > BILLIARD_RECT.x1 ? fx
+      : (fx < 1.15 ? BILLIARD_RECT.x0 - 0.35 : BILLIARD_RECT.x1 + 0.35);
+    p.walkLegs = zS === zT ? [[x, zT], [x, z]] : [[xS, zS], [xS, zT], [x, zT], [x, z]];
+    startLeg(p, ...p.walkLegs.shift(), p.walkTotal);
+  } else {
+    p.walkLegs = null;
+    startLeg(p, x, z, p.walkTotal);
+  }
 }
 function goIdle(p) {
   const free = IDLE_SPOTS.filter(s => !taken.has(spotKey(s)));
@@ -654,9 +710,43 @@ function goIdle(p) {
 }
 function leaveSpot(p) { if (p.spot) { taken.delete(spotKey(p.spot)); p.spot = null; } }
 
+// ---------- бильярд: иногда двое свободных играют между собой ----------
+let match = null;
+const POOL_SPOTS = [[0.6, 4.9], [1.7, 6.8]]; // игроки с разных длинных сторон стола
+function endMatch() {
+  const { a, b } = match;
+  ding(880, 0.4);
+  a.jumpUntil = b.jumpUntil = performance.now() + 1500;
+  a.playing = b.playing = false;
+  rackBalls();
+  match = null;
+  goIdle(a); goIdle(b);
+}
+function breakMatch(who) { // кого-то из игроков дали задачу — игру сворачиваем
+  if (!match) return;
+  const other = who === match.a ? match.b : match.a;
+  who.playing = other.playing = false;
+  rackBalls();
+  match = null;
+  goIdle(other);
+}
 setInterval(() => {
+  if (!match && Math.random() < 0.1) { // «иногда»: в среднем раз в минуту свободного времени
+    const free = people.filter(p => p.role !== 'manager' && p.placed && !p.seenActive && !p.playing && !p.walk);
+    if (free.length >= 2) {
+      const a = free[Math.floor(Math.random() * free.length)];
+      const b = free[Math.floor(Math.random() * free.length)];
+      if (a !== b) {
+        match = { a, b, until: performance.now() + 40000 + Math.random() * 30000, nextShot: 0, turn: 'a' };
+        a.playing = b.playing = true;
+        leaveSpot(a); leaveSpot(b);
+        sendTo(a, POOL_SPOTS[0][0], POOL_SPOTS[0][1], Math.atan2(1.15 - 0.6, 5.85 - 4.9));
+        sendTo(b, POOL_SPOTS[1][0], POOL_SPOTS[1][1], Math.atan2(1.15 - 1.7, 5.85 - 6.8));
+      }
+    }
+  }
   for (const p of people) {
-    if (p.role === 'manager' || p.seenActive || !p.placed) continue;
+    if (p.role === 'manager' || p.seenActive || !p.placed || p.playing) continue;
     if (Math.random() < 0.22) { leaveSpot(p); goIdle(p); }
   }
 }, 6000);
@@ -706,7 +796,7 @@ function drawPerson(p, a) {
       p.mesh.position.set(spot[0], 0, spot[1]);
     }
   } else if (p.role !== 'manager') {
-    if (active && !p.seenActive) { leaveSpot(p); sendTo(p, seat[0], seat[1], Math.PI); }
+    if (active && !p.seenActive) { breakMatch(p); leaveSpot(p); sendTo(p, seat[0], seat[1], Math.PI); }
     else if (!active && p.seenActive) goIdle(p);
   }
   if (p.seenActive && !active && p.hadIssue) { p.jumpUntil = performance.now() + 1700; ding(880, 0.35); }
@@ -714,7 +804,7 @@ function drawPerson(p, a) {
   if (active && a && a.issue) p.issueLast = a.issue;
   p.seenActive = active;
   const text = active ? ((a && a.text) || 'Садится за работу')
-    : (p.role === 'manager' ? ((a && a.text) || 'Ждёт задач') : 'Прогулка, кофе, лаунж');
+    : (p.role === 'manager' ? ((a && a.text) || 'Ждёт задач') : (p.playing ? 'Играет в бильярд' : 'Прогулка, кофе, лаунж'));
   p.tag.hidden = false;
   p.tag.classList.toggle('idle-tag', !active);
   if (active || p.role === 'manager')
@@ -893,7 +983,11 @@ for (const p of people) {
     p.legL.rotation.x = s * 0.55; p.legR.rotation.x = -s * 0.55;
     p.armL.rotation.x = -s * 0.45; p.armR.rotation.x = s * 0.45;
     p.mesh.position.y = Math.abs(Math.sin(phase)) * 0.045;
-    if (k >= 1) { p.walk = null; if (p.headingAfter !== undefined) { p.headingGoal = p.headingAfter; p.headingAfter = undefined; } }
+    if (k >= 1) {
+      p.walk = null;
+      if (p.walkLegs && p.walkLegs.length) startLeg(p, ...p.walkLegs.shift(), p.walkTotal);
+      else if (p.headingAfter !== undefined) { p.headingGoal = p.headingAfter; p.headingAfter = undefined; }
+    }
   } else {
     // стоит: дышит; у работающего за столом — руки «печатают»; закончил — прыгает от радости
     const damp = Math.min(1, dt * 8);
@@ -934,6 +1028,62 @@ for (const p of people) {
     rigTarget.y + rig.radius * Math.sin(rig.pitch),
     rigTarget.z + rig.radius * cp * Math.cos(rig.yaw));
   camera.lookAt(rigTarget);
+  // бильярд: игроки бьют по очереди, шары катятся, сталкиваются, падают в лузы
+  if (match) {
+    const still = allPool.every(b => Math.abs(b.vx) < 0.03 && Math.abs(b.vz) < 0.03);
+    if (still && now > match.nextShot) { // удар: биток летит в случайно выбранный шар
+      match.nextShot = now + 1500 + Math.random() * 1200;
+      match.turn = match.turn === 'a' ? 'b' : 'a';
+      const alive = poolBalls.filter(b => !b.sunk);
+      if (alive.length) {
+        const t = alive[Math.floor(Math.random() * alive.length)];
+        const cp = cueBall.m.position, tp = t.m.position;
+        const dx = tp.x - cp.x, dz = tp.z - cp.z;
+        const len = Math.hypot(dx, dz) || 1, power = 2.4 + Math.random() * 1.4;
+        cueBall.vx = dx / len * power + (Math.random() - 0.5) * 0.6;
+        cueBall.vz = dz / len * power + (Math.random() - 0.5) * 0.6;
+      }
+    }
+    for (const b of allPool) {
+      if (b.sunk || (!b.vx && !b.vz)) continue;
+      const p = b.m.position;
+      p.x += b.vx * dt; p.z += b.vz * dt;
+      const damp = Math.exp(-1.05 * dt); b.vx *= damp; b.vz *= damp;
+      if (Math.abs(b.vx) < 0.04 && Math.abs(b.vz) < 0.04) { b.vx = b.vz = 0; continue; }
+      if (p.x < 0.23) { p.x = 0.23; b.vx = Math.abs(b.vx); }
+      if (p.x > 2.07) { p.x = 2.07; b.vx = -Math.abs(b.vx); }
+      if (p.z < 5.43) { p.z = 5.43; b.vz = Math.abs(b.vz); }
+      if (p.z > 6.27) { p.z = 6.27; b.vz = -Math.abs(b.vz); }
+      for (const [px, pz] of POCKETS_ABS) {
+        if (Math.hypot(p.x - px, p.z - pz) < 0.11) {
+          if (b.cue) { p.set(0.65, 0.96, 5.95); b.vx = b.vz = 0; ding(240, 0.22); } // биток — на точку
+          else {
+            b.sunk = true; b.m.visible = false; b.vx = b.vz = 0;
+            ding(620, 0.22);
+            (match.turn === 'a' ? match.a : match.b).jumpUntil = now + 1000;
+          }
+          break;
+        }
+      }
+    }
+    for (let i = 0; i < allPool.length; i++) for (let j = i + 1; j < allPool.length; j++) {
+      const A = allPool[i], B = allPool[j];
+      if (A.sunk || B.sunk) continue;
+      const dx = B.m.position.x - A.m.position.x, dz = B.m.position.z - A.m.position.z;
+      const d = Math.hypot(dx, dz);
+      if (d < 0.11 && d > 0.0001) { // лобовое соударение одинаковых масс
+        const nx = dx / d, nz = dz / d, overlap = (0.11 - d) / 2;
+        A.m.position.x -= nx * overlap; A.m.position.z -= nz * overlap;
+        B.m.position.x += nx * overlap; B.m.position.z += nz * overlap;
+        const av = A.vx * nx + A.vz * nz, bv = B.vx * nx + B.vz * nz;
+        if (av - bv > 0) {
+          A.vx += (bv - av) * nx; A.vz += (bv - av) * nz;
+          B.vx += (av - bv) * nx; B.vz += (av - bv) * nz;
+        }
+      }
+    }
+    if (now > match.until || poolBalls.every(b => b.sunk)) endMatch();
+  }
   // мониторы перерисовываем не каждый кадр, а 8 раз в секунду — плавно и дёшево
   if (now - lastScreenPaint > 120) {
     lastScreenPaint = now;
