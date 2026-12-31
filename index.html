@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Офис sales-rep-app</title>
+<title>Офис агентов</title>
 <style>
 :root { --ink:#23303a; --soft:#5d6b75; --paper:#fffdf8; --page:#eef0ea; --line:#d5d9d0;
   --manager:#7a4b8c; --developer:#2867a8; --tester:#b4571f; --reviewer:#23775a; }
@@ -31,6 +31,9 @@ h1 { font-size:22px; margin:0; } h2 { font-size:16px; margin:0 0 10px; }
 #hintwait { position:absolute; left:12px; bottom:12px; background:#e8b04b; color:#23303a; padding:6px 12px;
   border-radius:10px; font-size:13px; font-weight:600; z-index:5; }
 #hintwait[hidden] { display:none; }
+#setup { position:absolute; top:14px; left:50%; transform:translateX(-50%); width:max-content; max-width:min(560px, 70%);
+  background:var(--paper); border:1px solid var(--line); border-radius:12px; padding:10px 16px; font-size:14px; text-align:center; z-index:5; }
+#setup[hidden] { display:none; } #setup code { display:block; margin:4px 0; }
 #lite { position:absolute; left:12px; top:12px; background:#23303aa8; color:#fffdf8; border-radius:8px;
   padding:4px 10px; font-size:12px; text-decoration:none; z-index:5; }
 #assign { position:fixed; inset:0; background:#23303a66; display:flex; align-items:center; justify-content:center; z-index:10; }
@@ -51,6 +54,7 @@ section li b { font-weight:600; white-space:nowrap; }
 time { color:var(--soft); font-variant-numeric:tabular-nums; white-space:nowrap; }
 .idle { color:var(--soft); } #feed { max-height:320px; overflow:auto; }
 .boardcols { display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; }
+.boardcols p { grid-column:1 / -1; margin:0; }
 .boardcols h3 { font-size:13px; margin:0 0 6px; color:var(--soft); font-weight:600; }
 .boardcols ul li { grid-template-columns:auto 1fr; font-size:14px; }
 @media (max-width:800px) { .panels { grid-template-columns:1fr; } main { padding:10px; } }
@@ -58,11 +62,13 @@ time { color:var(--soft); font-variant-numeric:tabular-nums; white-space:nowrap;
 </head>
 <body>
 <main>
-  <header><h1>Офис sales-rep-app</h1><span id="summary" role="status">Открываем офис…</span><span id="notice" role="alert"></span></header>
+  <header><h1 id="title">Офис агентов</h1><span id="summary" role="status">Открываем офис…</span><span id="notice" role="alert"></span></header>
   <div id="scene">
     <a id="lite" href="/lite">📱 lite</a>
     <div id="banner" hidden></div>
     <div id="hintwait" hidden></div>
+    <div id="setup" hidden>Агенты ещё не подключены. В папке офиса выполните:
+      <code>python3 office.py connect ПАПКА_ПРОЕКТА</code> <a href="/?demo">Посмотреть демо</a></div>
     <div id="hint">Тяните мышью — поворот, колесо — ближе</div>
   </div>
   <div id="assign" hidden>
@@ -563,13 +569,11 @@ function drawBoardTexture(items) {
   const g = boardCanvas.getContext('2d');
   g.fillStyle = '#f6f1e4'; g.fillRect(0, 0, 1536, 810);
   g.strokeStyle = '#c9b998'; g.lineWidth = 14; g.strokeRect(7, 7, 1522, 796);
-  const columns = [[['Ready', 'Backlog'], 'Можно брать', '#ffe9a8'],
-    [['In progress', 'Testing'], 'В работе', '#bfdcf2'],
-    [['In review', 'Ready for test', 'Tested'], 'Ждёт тебя', '#cde8cf']];
-  columns.forEach(([statuses, title, color], i) => {
+  const columns = [['ready', 'Можно брать', '#ffe9a8'], ['doing', 'В работе', '#bfdcf2'], ['review', 'Ждёт тебя', '#cde8cf']];
+  columns.forEach(([column, title, color], i) => {
     const x = 30 + i * 502;
     g.fillStyle = '#5d6b75'; g.font = '600 40px -apple-system, sans-serif';
-    const cards = items.filter(t => statuses.includes(t.status));
+    const cards = items.filter(t => t.column === column);
     g.fillText(`${title} · ${cards.length}`, x, 66);
     for (const [n, t] of cards.slice(0, 8).entries()) {
       const y = 96 + n * 88;
@@ -602,7 +606,7 @@ function drawPrTexture(prs) {
     g.fillStyle = '#5d6b75'; g.font = '500 26px -apple-system, sans-serif';
     g.fillText(`@${r.author} · ${r.updated}`, 220, y + 72);
   });
-  if (!prs.items.length) { g.fillStyle = '#5d6b75'; g.font = '500 34px sans-serif'; g.fillText(prs.error || 'Открытых PR нет', 40, 200); }
+  if (!prs.items.length) { g.fillStyle = '#5d6b75'; g.font = '500 34px sans-serif'; g.fillText(prs.error || (prs.configured === false ? 'Не подключены' : 'Открытых PR нет'), 40, 200); }
   prTexture.needsUpdate = true;
 }
 
@@ -821,13 +825,12 @@ const html = (tag, text, cls) => { const n = document.createElement(tag); if (te
 
 function drawBoardPanel(b) {
   const wrap = byId('board'); wrap.replaceChildren();
-  const columns = [[['Ready', 'Backlog'], 'Можно брать', '#ffe9a8'],
-    [['In progress', 'Testing'], 'В работе', '#bfdcf2'],
-    [['In review', 'Ready for test', 'Tested'], 'Ждёт тебя', '#cde8cf']];
-  for (const [statuses, title, color] of columns) {
-    const col = html('div'); col.append(html('h3', title + (b.loaded ? ' · ' + b.items.filter(t => statuses.includes(t.status)).length : '')));
+  if (b.configured === false) { wrap.append(html('p', 'Доска не подключена. Как подключить GitHub Projects, написано в README.', 'idle')); return; }
+  const columns = [['ready', 'Можно брать', '#ffe9a8'], ['doing', 'В работе', '#bfdcf2'], ['review', 'Ждёт тебя', '#cde8cf']];
+  for (const [column, title, color] of columns) {
+    const col = html('div'); col.append(html('h3', title + (b.loaded ? ' · ' + b.items.filter(t => t.column === column).length : '')));
     const list = html('ul');
-    for (const t of b.items.filter(t => statuses.includes(t.status)).slice(0, 5)) {
+    for (const t of b.items.filter(t => t.column === column).slice(0, 5)) {
       const row = html('li');
       const tag = html('b', '#' + t.number); tag.style.background = color; tag.style.borderRadius = '6px'; tag.style.padding = '1px 6px';
       row.append(tag, html('span', cut(t.title, 34)));
@@ -851,16 +854,19 @@ function draw(s) {
     row.append(who, html('span', (e.issue ? `#${e.issue}: ` : '') + e.text), html('time', clock(e.ts)));
     return row;
   }));
-  if (!s.feed.length) feed.append(html('li', 'Пока тихо: менеджер ждёт «да» на план.', 'idle'));
+  if (!s.feed.length) feed.append(html('li', 'Пока тихо.', 'idle'));
   feed.scrollTop = top;
   const n = s.staff.filter(a => a.active).length;
-  byId('summary').textContent = (demo ? 'Демо, данные выдуманы. ' : '') + (n ? `Работают: ${n} из ${s.staff.length}` : 'Агенты свободны');
+  byId('summary').textContent = (demo ? 'Демо, данные выдуманы. ' : '') + (n ? `Работают: ${n} из ${s.staff.length}` + (s.extra ? ` и ещё ${s.extra} без стола` : '') : 'Агенты свободны');
   byId('notice').textContent = s.board.error || '';
+  if (s.title) { byId('title').textContent = s.title; document.title = s.title; }
+  canAssign = !!s.assign;
+  byId('setup').hidden = demo || s.connected !== false;
   drawBoardPanel(s.board);
   drawBoardTexture(s.board.items);
   drawPrTexture(s.prs || { items:[], error:null });
   // маяк: агент остановился и ждёт хозяина
-  const WAIT_RE = /ждёт|ждат|нужен|нужно|вопрос|wait/i;
+  const WAIT_RE = /^жд[её]т/i;
   let waiting = null;
   for (const a of s.staff) if (a.active && WAIT_RE.test(a.text || '')) { waiting = a; break; }
   const banner = byId('banner');
@@ -879,7 +885,7 @@ function draw(s) {
   }
   mtail = s.manager.active ? [s.manager.text || ''] : [];
   // готовых задач больше, чем свободных разработчиков — намёк про интернов
-  const ready = s.board.items.filter(t => ['Ready', 'Backlog'].includes(t.status)).length;
+  const ready = s.board.items.filter(t => t.column === 'ready').length;
   const devsBusy = s.staff.filter(a => a.role === 'developer' && a.active).length;
   const hintwait = byId('hintwait');
   hintwait.hidden = !(ready >= 2 && devsBusy >= 2);
@@ -888,7 +894,7 @@ function draw(s) {
 
 function demoState() {
   const now = Date.now() / 1000, step = Math.floor(now / 5) % 4;
-  const A = (role, slot, issue, text) => ({ role, slot, issue, text, active:!!text, ts:now - 3 });
+  const A = (role, slot, issue, text) => ({ role, slot, issue:text ? issue : null, text, active:!!text, ts:now - 3 });
   const staff = [
     A('developer', 0, 46, ['Читает задачу', 'Пишет тесты', 'Гоняет сборку и тесты', ''][step]),
     A('developer', 1, 47, ['Пишет admin.py', 'Коммитит', 'Открывает PR', 'Читает models.py'][step]),
@@ -896,11 +902,12 @@ function demoState() {
     A('reviewer', 0, 47, step === 3 ? 'Смотрит изменения в PR' : ''), A('reviewer', 1, null, '')];
   return { now, staff, manager:{ active:step === 3, text:step === 3 ? 'Раздаёт задачи' : 'Ждёт «да» хозяина', ts:now },
     feed:staff.filter(a => a.active).map(a => ({ who:a.role, issue:a.issue, text:a.text, ts:a.ts })),
+    prs:{ items:[{ number:49, title:'Предел попыток входа', author:'agent', updated:'сегодня' }], error:null },
     board:{ loaded:true, items:[
-      { number:46, title:'Предел попыток входа', status:'In progress' },
-      { number:47, title:'Запросы админки на заказ', status:'In progress' },
-      { number:48, title:'Пример в очереди', status:'Ready' },
-      { number:42, title:'Название магазина и просрочка', status:'Ready for test' }] } };
+      { number:46, title:'Предел попыток входа', column:'doing' },
+      { number:47, title:'Запросы админки на заказ', column:'doing' },
+      { number:48, title:'Пример в очереди', column:'ready' },
+      { number:42, title:'Название магазина и просрочка', column:'review' }] } };
 }
 
 async function tick() {
@@ -944,8 +951,10 @@ renderer.domElement.addEventListener('pointerup', e => {
   while (node && !node.userData.person) node = node.parent;
   if (node) openAssign(node.userData.person);
 });
+let canAssign = false; // включается на сервере: OFFICE_ASSIGN=1
 const assignOverlay = byId('assign');
 function openAssign(p) {
+  if (!canAssign) return;
   byId('assignWho').textContent = `${NAMES[p.role]} ${p.role === 'manager' ? '' : p.slot + 1}`;
   byId('assignWho').dataset.role = p.role;
   byId('assignIssue').value = p.issueLast ? String(p.issueLast) : '';

@@ -1,5 +1,9 @@
-# живые данные офиса
+# живые данные и настройки этого компьютера
 events.jsonl
 raw_events.jsonl
+queue.jsonl
+config.json
+office.log
+*.office-tmp
 __pycache__/
 .DS_Store

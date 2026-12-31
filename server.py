@@ -1,29 +1,97 @@
 """Офис агентов: http://127.0.0.1:4747 (порт меняется через OFFICE_PORT). Доступен только с этого компьютера."""
 import json
 import os
+import socketserver
 import subprocess
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-EVENTS = os.path.join(HERE, "events.jsonl")
+EVENTS = os.environ.get("OFFICE_EVENTS") or os.path.join(HERE, "events.jsonl")
 PORT = int(os.environ.get("OFFICE_PORT", "4747"))
-# доска любого проекта GitHub: OFFICE_BOARD_OWNER / OFFICE_BOARD_REPO / OFFICE_BOARD_NUMBER
-BOARD_OWNER = os.environ.get("OFFICE_BOARD_OWNER", "buildingios")
-BOARD_REPO = os.environ.get("OFFICE_BOARD_REPO", "sales-rep-app")
-BOARD_NUMBER = int(os.environ.get("OFFICE_BOARD_NUMBER", "2"))
+CONFIG = os.environ.get("OFFICE_CONFIG") or os.path.join(HERE, "config.json")
+# Выдача заданий кликом пока выключена: очередь queue.jsonl ещё никто не разбирает
+ASSIGN = os.environ.get("OFFICE_ASSIGN") == "1"
 ROLES = ("developer", "tester", "reviewer")
 SLOTS = 2
 STALE = 20 * 60  # сборка может молчать до 10 минут, дольше 20 значит сессию закрыли
 BOARD_EVERY = 60
+TAIL = 1024 * 1024  # читаем только конец ленты, она растёт бесконечно
+COLUMNS = {
+    "ready": ("ready", "backlog", "todo", "to do", "no status"),
+    "doing": ("in progress", "testing", "doing"),
+    "hidden": ("done", "closed"),
+}
 
-board = {"items": [], "error": None, "at": 0}
+board = {"items": [], "error": None, "at": 0, "key": None}
 board_lock = threading.Lock()
-prs = {"items": [], "error": None, "at": 0}
+prs = {"items": [], "error": None, "at": 0, "key": None}
 prs_lock = threading.Lock()
 QUEUE = os.path.join(HERE, "queue.jsonl")
 PRS_EVERY = 90
+
+
+def load_config():
+    """Настройки из config.json (пишет office.py board), переменные окружения главнее."""
+    try:
+        with open(CONFIG, encoding="utf-8-sig") as source:
+            saved = json.load(source)
+    except (OSError, ValueError):
+        saved = {}
+    if not isinstance(saved, dict):
+        saved = {}
+    env = os.environ.get
+    owner = env("OFFICE_BOARD_OWNER") or saved.get("owner")
+    repo = env("OFFICE_BOARD_REPO") or saved.get("repo")
+    if repo and "/" not in repo:
+        repo = f"{owner}/{repo}" if owner else None
+    try:
+        number = int(env("OFFICE_BOARD_NUMBER") or saved.get("number") or 0)
+    except (TypeError, ValueError):
+        number = 0
+    return {"title": env("OFFICE_TITLE") or saved.get("title") or "Офис агентов",
+            "owner": owner, "number": number, "repo": repo}
+
+
+def column_of(status):
+    name = (status or "no status").strip().lower()
+    return next((column for column, names in COLUMNS.items() if name in names), "review")
+
+
+def gh(*args):
+    for attempt in range(3):  # связь с GitHub иногда рвётся на ровном месте
+        try:
+            out = subprocess.run(["gh", *args], capture_output=True, encoding="utf-8", timeout=30, check=True).stdout
+            return json.loads(out)
+        except subprocess.CalledProcessError:
+            if attempt == 2:
+                raise
+            time.sleep(1 + attempt)
+
+
+def refresh(cache, lock, key, every, load, failure):
+    """Обновляет кэш в фоне: по времени или сразу, если сменились настройки."""
+    if not lock.acquire(blocking=False):
+        return
+    if cache["key"] == key and time.time() - cache["at"] < every:
+        lock.release()
+        return
+    if cache["key"] != key:
+        cache.update(items=[], error=None, at=0, key=key)
+
+    def work():
+        try:
+            cache.update(items=load(), error=None)
+        except FileNotFoundError:
+            cache["error"] = "Для доски установите GitHub CLI (gh)"
+        except Exception:
+            cache["error"] = failure
+        finally:
+            cache["at"] = time.time()
+            lock.release()
+
+    threading.Thread(target=work, daemon=True).start()
 
 
 def append_jsonl(path, record):
@@ -31,51 +99,44 @@ def append_jsonl(path, record):
         out.write(json.dumps(record, ensure_ascii=False) + "\n")
 
 
-def refresh_prs():
-    """Открытые pull request'ы репозитория доски, обновляются в фоне."""
-    if time.time() - prs["at"] < PRS_EVERY or not prs_lock.acquire(blocking=False):
+def refresh_prs(config):
+    """Открытые pull request'ы репозитория."""
+    repo = config["repo"]
+    if not repo:
         return
 
     def load():
-        try:
-            out = subprocess.run(
-                ["gh", "pr", "list", "-R", f"{BOARD_OWNER}/{BOARD_REPO}",
-                 "--json", "number,title,author,updatedAt", "--limit", "10"],
-                capture_output=True, text=True, timeout=30, check=True,
-            ).stdout
-            prs["items"] = [
-                {"number": r["number"], "title": r["title"], "author": r["author"]["login"],
-                 "updated": r["updatedAt"][:16].replace("T", " ")}
-                for r in json.loads(out)
-            ]
-            prs["error"] = None
-        except Exception:
-            prs["error"] = "Список PR не отвечает"
-        finally:
-            prs["at"] = time.time()
-            prs_lock.release()
+        rows = gh("pr", "list", "-R", repo, "--json", "number,title,author,updatedAt", "--limit", "10")
+        return [{"number": r["number"], "title": r["title"], "author": (r.get("author") or {}).get("login") or "ghost",
+                 "updated": r["updatedAt"][:16].replace("T", " ")} for r in rows]
 
-    threading.Thread(target=load, daemon=True).start()
+    refresh(prs, prs_lock, repo, PRS_EVERY, load, "Список PR не отвечает")
 
 
 def read_events():
     try:
-        with open(EVENTS, encoding="utf-8") as source:
-            lines = source.readlines()[-4000:]
+        with open(EVENTS, "rb") as source:
+            size = source.seek(0, os.SEEK_END)
+            source.seek(max(0, size - TAIL))
+            lines = source.read().split(b"\n")
     except FileNotFoundError:
         return []
+    if size > TAIL:
+        lines = lines[1:]  # первая строка обрезана посередине
     events = []
-    for line in lines:
+    for line in lines[-4000:]:
         try:
-            events.append(json.loads(line))
-        except ValueError:
+            event = json.loads(line)
+            events.append({"session": "", "agent": "", "role": "", "issue": None, "text": "", "source": "",
+                           **event, "event": event["event"], "ts": float(event["ts"])})
+        except (ValueError, KeyError, TypeError):
             pass  # строка ещё дописывается
     return events
 
 
 def build_state(events, now):
     agents, feed = {}, []
-    manager = {"active": False, "text": "Ждёт команду /work", "ts": None, "issue": None}
+    manager = {"active": False, "text": "Ждёт задание", "ts": None, "issue": None}
 
     def say(who, issue, text, ts):
         feed.append({"who": who, "issue": issue, "text": text, "ts": ts})
@@ -93,7 +154,14 @@ def build_state(events, now):
             for agent in agents.values():
                 if agent["session"] == e["session"]:
                     release(agent, ts)
-            manager.update(active=False, text="Ждёт команду /work", ts=ts, issue=None)
+            manager.update(active=False, text="Ждёт задание", ts=ts, issue=None)
+        elif kind == "AgentReturned":
+            # Кто именно вернулся, ZCode не говорит: берём того, кто молчит дольше всех
+            done = [a for a in agents.values() if a["active"] and a["session"] == e["session"] and a["role"] == e["role"]]
+            if done:
+                agent = min(done, key=lambda a: a["ts"])
+                release(agent, ts)
+                say(agent["role"], agent["issue"], "Закончил", ts)
         elif not e["agent"]:
             if kind == "PreToolUse":
                 manager.update(active=True, text=e["text"], ts=ts, issue=e["issue"])
@@ -101,7 +169,11 @@ def build_state(events, now):
             elif kind == "UserPromptSubmit":
                 manager.update(active=True, text="Разбирает задание", ts=ts, issue=None)
             elif kind == "Stop":
-                manager.update(active=False, text="Ждёт команду /work", ts=ts, issue=None)
+                if e["source"] == "zcode":  # ответ готов, значит и субагенты закончили
+                    for agent in agents.values():
+                        if agent["session"] == e["session"]:
+                            release(agent, ts)
+                manager.update(active=False, text="Ждёт задание", ts=ts, issue=None)
         elif e["role"] in ROLES:
             agent = agents.get(e["agent"])
             if kind == "SubagentStop":
@@ -126,7 +198,7 @@ def build_state(events, now):
             release(agent, now)
     working = [a for a in agents.values() if a["active"]]
     if manager["active"] and now - manager["ts"] > STALE:
-        manager.update(active=False, text="Ждёт команду /work")
+        manager.update(active=False, text="Ждёт задание")
     if not manager["active"] and working:
         manager["text"] = "Ждёт, пока агенты закончат"
 
@@ -136,12 +208,13 @@ def build_state(events, now):
             found = next((a for a in working if a["role"] == role and a["slot"] == slot), None)
             keys = ("issue", "text", "ts", "since")
             staff.append({"role": role, "slot": slot, "active": bool(found), **{k: found[k] if found else None for k in keys}})
-    return {"now": now, "manager": manager, "staff": staff, "feed": feed[-60:][::-1]}
+    return {"now": now, "manager": manager, "staff": staff, "feed": feed[-60:][::-1],
+            "extra": sum(a["slot"] >= SLOTS for a in working), "connected": bool(events)}
 
 
 QUERY = '''
 query($owner: String!, $number: Int!, $endCursor: String) {
-  user(login: $owner) { projectV2(number: $number) {
+  repositoryOwner(login: $owner) { ... on ProjectV2Owner { projectV2(number: $number) {
     items(first: 100, after: $endCursor) {
       pageInfo { hasNextPage endCursor }
       nodes {
@@ -149,40 +222,34 @@ query($owner: String!, $number: Int!, $endCursor: String) {
         content { ... on Issue { number title state } }
       }
     }
-  } }
+  } } }
 }'''
 
 
-def refresh_board():
-    """Обновляет доску sales-rep-app (проект 2) в фоне, пока страница открыта."""
-    if time.time() - board["at"] < BOARD_EVERY or not board_lock.acquire(blocking=False):
+def refresh_board(config):
+    """Открытые задачи доски GitHub Projects, личной или организации."""
+    owner, number = config["owner"], config["number"]
+    if not owner or not number:
         return
 
     def load():
-        try:
-            out = subprocess.run(
-                ["gh", "api", "graphql", "--paginate", "--slurp", "-F", f"owner={BOARD_OWNER}",
-                 "-F", f"number={BOARD_NUMBER}", "-f", f"query={QUERY}"],
-                capture_output=True, text=True, timeout=30, check=True,
-            ).stdout
-            items = []
-            for page in json.loads(out):
-                for node in page["data"]["user"]["projectV2"]["items"]["nodes"]:
-                    content = node.get("content") or {}
-                    if content.get("state") == "OPEN":
-                        items.append({
-                            "number": content["number"], "title": content["title"],
-                            "status": (node.get("status") or {}).get("name") or "Без колонки",
-                        })
-            board["items"] = items
-            board["error"] = None
-        except Exception:
-            board["error"] = "Доска GitHub не отвечает"
-        finally:
-            board["at"] = time.time()
-            board_lock.release()
+        items = []
+        for page in gh("api", "graphql", "--paginate", "--slurp", "-f", f"owner={owner}",
+                       "-F", f"number={number}", "-f", f"query={QUERY}"):
+            for node in page["data"]["repositoryOwner"]["projectV2"]["items"]["nodes"]:
+                content = node.get("content") or {}
+                column = column_of((node.get("status") or {}).get("name"))
+                if content.get("state") == "OPEN" and column != "hidden":
+                    items.append({"number": content["number"], "title": content["title"], "column": column})
+        return items
 
-    threading.Thread(target=load, daemon=True).start()
+    refresh(board, board_lock, (owner, number), BOARD_EVERY, load, "Доска GitHub не отвечает: проверьте вход в gh")
+
+
+def snapshot(cache, configured):
+    if not configured:
+        return {"items": [], "error": None, "loaded": False, "configured": False}
+    return {"items": cache["items"], "error": cache["error"], "loaded": cache["at"] > 0, "configured": True}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -195,12 +262,17 @@ class Handler(BaseHTTPRequestHandler):
             with open(os.path.join(HERE, "index.html"), "rb") as page:
                 return self.reply(200, "text/html; charset=utf-8", page.read())
         if path == "/state":
-            refresh_board()
-            refresh_prs()
+            config = load_config()
+            refresh_board(config)
+            refresh_prs(config)
             state = build_state(read_events(), time.time())
-            state["board"] = {"items": board["items"], "error": board["error"], "loaded": board["at"] > 0}
-            state["prs"] = {"items": prs["items"], "error": prs["error"], "loaded": prs["at"] > 0}
+            state["title"] = config["title"]
+            state["assign"] = ASSIGN
+            state["board"] = snapshot(board, config["owner"] and config["number"])
+            state["prs"] = snapshot(prs, config["repo"])
             return self.reply(200, "application/json", json.dumps(state, ensure_ascii=False).encode())
+        if path == "/health":
+            return self.reply(200, "application/json", json.dumps({"office": True, "pid": os.getpid()}).encode())
         if path == "/lite":
             with open(os.path.join(HERE, "lite.html"), "rb") as page:
                 return self.reply(200, "text/html; charset=utf-8", page.read())
@@ -215,15 +287,21 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if self.headers.get("Host") not in (f"127.0.0.1:{PORT}", f"localhost:{PORT}"):
             return self.reply(403, "text/plain", b"")
-        if self.path.split("?")[0] != "/note":
+        if not ASSIGN or self.path.split("?")[0] != "/note":
             return self.reply(404, "text/plain", b"")
+        # Задания принимаем только с самой страницы офиса, а не с чужого сайта в соседней вкладке
+        if (self.headers.get("Origin") not in (f"http://127.0.0.1:{PORT}", f"http://localhost:{PORT}")
+                or self.headers.get_content_type() != "application/json"):
+            return self.reply(403, "text/plain", b"")
         try:
             length = int(self.headers.get("Content-Length") or 0)
+            if not 0 <= length <= 10_000:
+                return self.reply(413, "text/plain", b"")
             data = json.loads(self.rfile.read(length) or b"{}")
+            issue = int(data.get("issue") or 0) or None
         except Exception:
             return self.reply(400, "text/plain", b"bad json")
         role = str(data.get("role") or "developer")[:20]
-        issue = int(data.get("issue") or 0) or None
         text = str(data.get("text") or "")[:200]
         record = {"ts": time.time(), "event": "PreToolUse", "session": "web", "agent": "", "role": "",
                   "issue": issue, "text": f"Задание ({role}): {text or 'без описания'}"[:120]}
@@ -243,5 +321,14 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
+class Server(ThreadingHTTPServer):
+    allow_reuse_address = os.name != "nt"  # в Windows иначе два сервера сядут на один порт
+
+    def server_bind(self):
+        # Без HTTPServer.server_bind: он ищет имя компьютера в DNS и может зависнуть на полминуты
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
 if __name__ == "__main__":
-    ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
+    Server(("127.0.0.1", PORT), Handler).serve_forever()
