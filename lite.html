@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Офис sales-rep-app — lite</title>
+<title>Офис агентов — lite</title>
 <style>
 body { margin:0; background:#eef0ea; color:#23303a; font:16px/1.45 -apple-system,"Segoe UI",Roboto,sans-serif; }
 main { max-width:640px; margin:0 auto; padding:12px; }
@@ -25,7 +25,7 @@ a { color:#2867a8; }
 </head>
 <body>
 <main>
-  <h1>Офис sales-rep-app</h1>
+  <h1 id="title">Офис агентов</h1>
   <div id="summary">Открываем…</div>
   <a href="/">к 3D-версии</a>
   <section><h2>Кто чем занят</h2><ul id="people"></ul></section>
@@ -40,6 +40,7 @@ const cut = (s, n) => s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s;
 const clock = ts => new Date(ts * 1000).toLocaleTimeString('ru', { hour:'2-digit', minute:'2-digit' });
 
 function draw(s) {
+  if (s.title) { byId('title').textContent = s.title; document.title = s.title + ' — lite'; }
   byId('summary').textContent = s.staff.filter(a => a.active).length ? `Работают: ${s.staff.filter(a => a.active).length} из ${s.staff.length}` : 'Агенты свободны';
   const list = byId('people'); list.replaceChildren();
   for (const a of s.staff) {
@@ -52,10 +53,10 @@ function draw(s) {
   m.append(html('b', 'Менеджер'), html('span', s.manager.text || ''));
   list.prepend(m);
   const wrap = byId('board'); wrap.replaceChildren();
-  for (const [statuses, title] of [[['Ready', 'Backlog'], 'Можно брать'], [['In progress', 'Testing'], 'В работе'], [['In review', 'Ready for test', 'Tested'], 'Ждёт тебя']]) {
+  for (const [column, title] of [['ready', 'Можно брать'], ['doing', 'В работе'], ['review', 'Ждёт тебя']]) {
     const col = html('div'); col.append(html('h3', title));
     const list2 = html('ul');
-    for (const t of s.board.items.filter(t => statuses.includes(t.status)).slice(0, 4))
+    for (const t of s.board.items.filter(t => t.column === column).slice(0, 4))
       list2.append(html('li', `#${t.number} ${cut(t.title, 22)}`));
     if (!list2.children.length) list2.append(html('li', '—'));
     col.append(list2); wrap.append(col);

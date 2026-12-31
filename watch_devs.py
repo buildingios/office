@@ -1,19 +1,23 @@
-"""Мост на время текущей сессии: следит за worktree разработчиков и пишет их действия в events.jsonl офиса.
+"""Запасной способ без хуков: следит за рабочими копиями и пишет в офис, что видно по git.
 
-Хук из .zcode/config.json подхватится в будущих сессиях ZCode; сейчас разработчики уже
-запущены, поэтому их шаги видно по git: правит файлы, коммитит, пушит, гоняет тесты.
+    python3 watch_devs.py 47=../project-w47 48=../project-w48     (номер задачи=папка)
 """
 import json
 import os
 import subprocess
+import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "events.jsonl")
-DEVS = [
-    {"agent": "dev47", "issue": 47, "role": "developer", "path": "/Users/k.kh/Projects/sales-rep-office/w47"},
-    {"agent": "dev48", "issue": 48, "role": "developer", "path": "/Users/k.kh/Projects/sales-rep-office/w48"},
-]
+DEVS = []
+for pair in sys.argv[1:]:
+    number, _, folder = pair.partition("=")
+    if not number.isdigit() or not os.path.isdir(folder):
+        raise SystemExit(__doc__)
+    DEVS.append({"agent": f"dev{number}", "issue": int(number), "role": "developer", "path": os.path.abspath(folder)})
+if not DEVS:
+    raise SystemExit(__doc__)
 
 
 def git(path, *args):
