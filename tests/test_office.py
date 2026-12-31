@@ -193,6 +193,15 @@ class LiveTest(unittest.TestCase):
             time.sleep(0.1)
         self.fail("сервер не остановился")
 
+    def test_busy_port_is_reported(self):
+        with socket.socket() as other:
+            other.bind(("127.0.0.1", 0))
+            other.listen()
+            env = {**os.environ, "OFFICE_PORT": str(other.getsockname()[1]), "OFFICE_NO_OPEN": "1"}
+            result = subprocess.run([sys.executable, os.path.join(ROOT, "office.py")], env=env, capture_output=True, timeout=20)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("занят", result.stderr.decode("utf-8"))
+
     def test_note_only_from_own_page(self):
         self.launch(OFFICE_ASSIGN="1")
         own, kind = f"http://127.0.0.1:{self.port}", "application/json"

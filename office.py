@@ -15,10 +15,10 @@ import os
 import re
 import shlex
 import signal
+import socket
 import subprocess
 import sys
 import time
-import urllib.error
 import urllib.request
 import webbrowser
 
@@ -33,39 +33,45 @@ ZCODE_EVENTS = ("UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFai
 
 
 def health():
-    """pid запущенного офиса; None — порт свободен; 0 — порт занят другой программой."""
+    """pid запущенного офиса или None, если на порту отвечает не он."""
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     try:
         with opener.open(URL + "/health", timeout=2) as reply:
             data = json.load(reply)
-        return data["pid"] if data.get("office") else 0
-    except urllib.error.HTTPError:
-        return 0
-    except (OSError, urllib.error.URLError) as error:
-        reason = getattr(error, "reason", error)
-        return 0 if isinstance(reason, TimeoutError) else None
+        return data["pid"] if data.get("office") else None
     except Exception:
-        return 0
+        return None
+
+
+def port_free():
+    # Пробуем занять порт сами: Windows на соединение со свободным портом отвечает слишком долго
+    with socket.socket() as probe:
+        option = socket.SO_EXCLUSIVEADDRUSE if os.name == "nt" else socket.SO_REUSEADDR
+        probe.setsockopt(socket.SOL_SOCKET, option, 1)
+        try:
+            probe.bind(("127.0.0.1", PORT))
+        except OSError:
+            return False
+    return True
 
 
 def start(page="/", show=True):
     pid = health()
-    if pid is None:
+    if not pid:
+        if not port_free():
+            raise SystemExit(f"Порт {PORT} занят другой программой. Выберите другой через переменную OFFICE_PORT.")
         options = {"start_new_session": True}
         if os.name == "nt":
             options = {"creationflags": subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP}
         with open(LOG, "w", encoding="utf-8") as log:
             subprocess.Popen([sys.executable, os.path.join(HERE, "server.py")],
                              stdin=subprocess.DEVNULL, stdout=log, stderr=log, **options)
-        for _ in range(40):
+        deadline = time.monotonic() + 15
+        while not pid and time.monotonic() < deadline:
             time.sleep(0.25)
             pid = health()
-            if pid:
-                break
-    if pid is None:
-        raise SystemExit(f"Офис не запустился, подробности в {LOG}")
     if not pid:
-        raise SystemExit(f"Порт {PORT} занят другой программой. Выберите другой через переменную OFFICE_PORT.")
+        raise SystemExit(f"Офис не запустился, подробности в {LOG}")
     if show and not os.environ.get("OFFICE_NO_OPEN"):
         webbrowser.open(URL + page)
     print(URL + page)

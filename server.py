@@ -1,6 +1,7 @@
 """Офис агентов: http://127.0.0.1:4747 (порт меняется через OFFICE_PORT). Доступен только с этого компьютера."""
 import json
 import os
+import socketserver
 import subprocess
 import threading
 import time
@@ -320,5 +321,14 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
+class Server(ThreadingHTTPServer):
+    allow_reuse_address = os.name != "nt"  # в Windows иначе два сервера сядут на один порт
+
+    def server_bind(self):
+        # Без HTTPServer.server_bind: он ищет имя компьютера в DNS и может зависнуть на полминуты
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
 if __name__ == "__main__":
-    ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
+    Server(("127.0.0.1", PORT), Handler).serve_forever()
